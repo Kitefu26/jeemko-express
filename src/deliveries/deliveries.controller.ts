@@ -10,10 +10,10 @@ import {
 } from '@nestjs/common';
 
 import { JwtAuthGuard } from '../auth/guards/jwt-auth.guard.js';
+import type { AuthenticatedRequest } from '../auth/interfaces/authenticated-request.interface.js';
 import { CreateDeliveryDto } from './dto/create-delivery.dto.js';
 import { DeliveriesService } from './deliveries.service.js';
 import { ClientGuard } from './guards/client.guard.js';
-import type { AuthenticatedRequest } from './interfaces/authenticated-request.interface.js';
 
 @Controller('deliveries')
 @UseGuards(JwtAuthGuard, ClientGuard)

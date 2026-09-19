@@ -6,7 +6,7 @@ import {
 } from '@nestjs/common';
 
 import { UserRole } from '../../users/entities/user.entity.js';
-import type { AuthenticatedRequest } from '../interfaces/authenticated-request.interface.js';
+import type { AuthenticatedRequest } from '../../auth/interfaces/authenticated-request.interface.js';
 
 @Injectable()
 export class ClientGuard implements CanActivate {
