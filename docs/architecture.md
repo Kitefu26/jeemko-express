@@ -102,6 +102,27 @@ Responsabilités :
 
 La phase 1 ne permet ni la création ou la promotion autonome d'un livreur, ni l'affectation ou le traitement des livraisons.
 
+### Affectation ADMIN des livraisons
+
+Endpoints ADMIN protégés par JWT :
+
+- `GET /admin/deliveries`
+- `GET /admin/deliveries?status=STATUS`
+- `GET /admin/drivers/available`
+- `PATCH /admin/deliveries/:deliveryId/assign`
+
+Responsabilités :
+
+- Réserver ces opérations au rôle `ADMIN`
+- Lister toutes les livraisons par date de création décroissante, avec un filtre optionnel validé sur le statut
+- Lister uniquement les profils livreur `AVAILABLE` associés à un compte utilisateur `DRIVER` et `ACTIVE`
+- Affecter une livraison `PENDING` ou `CONFIRMED` à un livreur disponible
+- Déduire `changed_by` du JWT ADMIN et ne jamais l'accepter depuis le frontend
+- Passer atomiquement la livraison à `ASSIGNED`, renseigner `driver_id` et `assigned_at`, puis créer l'entrée `ASSIGNED` dans `delivery_status_history`
+- Verrouiller la livraison en écriture pendant la transaction afin d'empêcher deux affectations concurrentes
+
+L'affectation ne passe pas encore le livreur à `BUSY`. Il reste `AVAILABLE` jusqu'à la future acceptation de la livraison par le livreur.
+
 ### État d'avancement
 
 Implémentés :
@@ -114,7 +135,8 @@ Implémentés :
 - `PricingModule`
 - `DeliveriesModule` — Phase 1
 - `DriversModule` — Phase 1
+- Affectation ADMIN des livraisons
 
 Prochaine étape :
 
-- Affectation et workflow métier des livraisons
+- Acceptation ou refus d'une affectation par le livreur
