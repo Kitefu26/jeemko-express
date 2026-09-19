@@ -85,6 +85,23 @@ Responsabilités :
 
 La phase 1 ne couvre pas l'affectation d'un livreur, le workflow complet des statuts, le GPS/WebSocket, les notifications ou le paiement.
 
+### DriversModule — Phase 1
+
+Endpoints DRIVER protégés par JWT :
+
+- `GET /drivers/me`
+- `PATCH /drivers/me/availability`
+
+Responsabilités :
+
+- Exposer le profil associé au compte DRIVER authentifié sans données sensibles
+- Déduire `user_id` du JWT et ne jamais l'accepter depuis le frontend
+- Permettre au livreur de passer entre `OFFLINE` et `AVAILABLE`
+- Réserver la disponibilité `BUSY` au futur workflow métier backend
+- Fournir des méthodes de recherche par `userId` et par identifiant driver pour les phases suivantes
+
+La phase 1 ne permet ni la création ou la promotion autonome d'un livreur, ni l'affectation ou le traitement des livraisons.
+
 ### État d'avancement
 
 Implémentés :
@@ -96,7 +113,8 @@ Implémentés :
 - `ZonesModule`
 - `PricingModule`
 - `DeliveriesModule` — Phase 1
+- `DriversModule` — Phase 1
 
 Prochaine étape :
 
-- Suite du workflow des livraisons
+- Affectation et workflow métier des livraisons
