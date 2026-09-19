@@ -6,6 +6,7 @@ import { AppController } from './app.controller.js';
 import { AppService } from './app.service.js';
 import { UsersModule } from './users/users.module.js';
 import { AuthModule } from './auth/auth.module.js';
+import { PricingModule } from './pricing/pricing.module.js';
 import { ZonesModule } from './zones/zones.module.js';
 
 @Module({
@@ -40,10 +41,11 @@ import { ZonesModule } from './zones/zones.module.js';
     AuthModule,
 
     ZonesModule,
+
+    PricingModule,
   ],
 
   controllers: [AppController],
   providers: [AppService],
 })
-
 export class AppModule {}
