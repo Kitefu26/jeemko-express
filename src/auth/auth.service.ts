@@ -1,0 +1,260 @@
+import {
+  ConflictException,
+  ForbiddenException,
+  Injectable,
+  UnauthorizedException,
+} from '@nestjs/common';
+import * as argon2 from 'argon2';
+
+import { JwtService } from '@nestjs/jwt';
+import { InjectRepository } from '@nestjs/typeorm';
+import { IsNull, Repository } from 'typeorm';
+import { ConfigService } from '@nestjs/config';
+
+import { RefreshToken } from './entities/refresh-token.entity.js';
+import { UsersService } from '../users/users.service.js';
+import { RegisterDto } from './dto/register.dto.js';
+import { LoginDto } from './dto/login.dto.js';
+
+@Injectable()
+export class AuthService {
+  constructor(
+    private readonly usersService: UsersService,
+    private readonly jwtService: JwtService,
+    private readonly configService: ConfigService,
+
+    @InjectRepository(RefreshToken)
+    private readonly refreshTokensRepository: Repository<RefreshToken>,
+  ) {}
+
+  async register(dto: RegisterDto) {
+    const existingPhone = await this.usersService.findByPhone(dto.phone);
+
+    if (existingPhone) {
+      throw new ConflictException('Un utilisateur avec ce numéro existe déjà');
+    }
+
+    if (dto.email) {
+      const existingEmail = await this.usersService.findByEmail(dto.email);
+
+      if (existingEmail) {
+        throw new ConflictException(
+          'Un utilisateur avec cet email existe déjà',
+        );
+      }
+    }
+
+    const passwordHash = await argon2.hash(dto.password);
+
+    const user = await this.usersService.create({
+      firstName: dto.firstName,
+      lastName: dto.lastName,
+      phone: dto.phone,
+      email: dto.email,
+      passwordHash,
+    });
+
+    return {
+      id: user.id,
+      firstName: user.firstName,
+      lastName: user.lastName,
+      phone: user.phone,
+      email: user.email,
+      role: user.role,
+      status: user.status,
+      createdAt: user.createdAt,
+    };
+  }
+
+  async login(dto: LoginDto) {
+    // 1. Rechercher l'utilisateur avec son numéro de téléphone
+    const user = await this.usersService.findByPhone(dto.phone);
+
+    if (!user) {
+      throw new UnauthorizedException('Identifiants incorrects');
+    }
+
+    // 2. Vérifier le mot de passe
+    const passwordValid = await argon2.verify(user.passwordHash, dto.password);
+
+    if (!passwordValid) {
+      throw new UnauthorizedException('Identifiants incorrects');
+    }
+
+    // 3. Générer Access Token + Refresh Token
+    const tokens = await this.generateTokens({
+      id: user.id,
+      phone: user.phone,
+      role: user.role,
+    });
+
+    // 4. Hasher le refresh token avant stockage
+    const refreshTokenHash = await argon2.hash(tokens.refreshToken);
+
+    // 5. Date d'expiration du refresh token : 7 jours
+    const expiresAt = new Date();
+    expiresAt.setDate(expiresAt.getDate() + 7);
+
+    // 6. Préparer l'enregistrement en base
+    const refreshTokenEntity = this.refreshTokensRepository.create({
+      userId: user.id,
+      tokenHash: refreshTokenHash,
+      expiresAt,
+      revokedAt: null,
+    });
+
+    // 7. Sauvegarder le hash dans PostgreSQL
+    await this.refreshTokensRepository.save(refreshTokenEntity);
+
+    // 8. Retourner l'utilisateur et les tokens
+    return {
+      user: {
+        id: user.id,
+        firstName: user.firstName,
+        lastName: user.lastName,
+        phone: user.phone,
+        email: user.email,
+        role: user.role,
+        status: user.status,
+      },
+
+      accessToken: tokens.accessToken,
+      refreshToken: tokens.refreshToken,
+    };
+  }
+
+  private async generateTokens(user: {
+    id: string;
+    phone: string;
+    role: string;
+  }) {
+    const payload = {
+      sub: user.id,
+      phone: user.phone,
+      role: user.role,
+    };
+
+    const accessSecret =
+      this.configService.getOrThrow<string>('JWT_ACCESS_SECRET');
+
+    const refreshSecret =
+      this.configService.getOrThrow<string>('JWT_REFRESH_SECRET');
+
+    const accessToken = await this.jwtService.signAsync(payload, {
+      secret: accessSecret,
+      expiresIn: '15m',
+    });
+
+    const refreshToken = await this.jwtService.signAsync(payload, {
+      secret: refreshSecret,
+      expiresIn: '7d',
+    });
+
+    return {
+      accessToken,
+      refreshToken,
+    };
+  }
+
+  async refresh(refreshToken: string) {
+    let payload: {
+      sub: string;
+      phone: string;
+      role: string;
+      iat?: number;
+      exp?: number;
+    };
+
+    try {
+      payload = await this.jwtService.verifyAsync(refreshToken, {
+        secret: this.configService.getOrThrow<string>('JWT_REFRESH_SECRET'),
+      });
+    } catch {
+      throw new UnauthorizedException('Refresh token invalide ou expiré');
+    }
+
+    const storedTokens = await this.refreshTokensRepository.find({
+      where: {
+        userId: payload.sub,
+        revokedAt: IsNull(),
+      },
+    });
+
+    let currentToken: RefreshToken | null = null;
+
+    for (const token of storedTokens) {
+      if (token.expiresAt <= new Date()) {
+        continue;
+      }
+
+      const matches = await argon2.verify(token.tokenHash, refreshToken);
+
+      if (matches) {
+        currentToken = token;
+        break;
+      }
+    }
+
+    if (!currentToken) {
+      throw new ForbiddenException('Refresh token révoqué ou inconnu');
+    }
+
+    // Rotation : l'ancien refresh token devient inutilisable.
+    currentToken.revokedAt = new Date();
+
+    await this.refreshTokensRepository.save(currentToken);
+
+    const user = await this.usersService.findById(payload.sub);
+
+    if (!user) {
+      throw new UnauthorizedException('Utilisateur introuvable');
+    }
+
+    const tokens = await this.generateTokens({
+      id: user.id,
+      phone: user.phone,
+      role: user.role,
+    });
+
+    const refreshTokenHash = await argon2.hash(tokens.refreshToken);
+
+    const expiresAt = new Date();
+    expiresAt.setDate(expiresAt.getDate() + 7);
+
+    const newStoredToken = this.refreshTokensRepository.create({
+      userId: user.id,
+      tokenHash: refreshTokenHash,
+      expiresAt,
+      revokedAt: null,
+    });
+
+    await this.refreshTokensRepository.save(newStoredToken);
+
+    return tokens;
+  }
+
+  async logout(userId: string, refreshToken: string) {
+    const storedTokens = await this.refreshTokensRepository.find({
+      where: {
+        userId,
+        revokedAt: IsNull(),
+      },
+    });
+
+    for (const token of storedTokens) {
+      const matches = await argon2.verify(token.tokenHash, refreshToken);
+
+      if (matches) {
+        token.revokedAt = new Date();
+
+        await this.refreshTokensRepository.save(token);
+
+        return {
+          message: 'Déconnexion réussie',
+        };
+      }
+    }
+
+    throw new UnauthorizedException('Refresh token invalide');
+  }
+}
