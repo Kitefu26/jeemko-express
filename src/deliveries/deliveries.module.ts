@@ -1,0 +1,22 @@
+import { Module } from '@nestjs/common';
+import { TypeOrmModule } from '@nestjs/typeorm';
+
+import { AuthModule } from '../auth/auth.module.js';
+import { PricingModule } from '../pricing/pricing.module.js';
+import { DeliveriesController } from './deliveries.controller.js';
+import { DeliveriesService } from './deliveries.service.js';
+import { DeliveryStatusHistory } from './entities/delivery-status-history.entity.js';
+import { Delivery } from './entities/delivery.entity.js';
+import { ClientGuard } from './guards/client.guard.js';
+
+@Module({
+  imports: [
+    TypeOrmModule.forFeature([Delivery, DeliveryStatusHistory]),
+    AuthModule,
+    PricingModule,
+  ],
+  controllers: [DeliveriesController],
+  providers: [DeliveriesService, ClientGuard],
+  exports: [DeliveriesService],
+})
+export class DeliveriesModule {}

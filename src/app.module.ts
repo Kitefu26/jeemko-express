@@ -6,6 +6,7 @@ import { AppController } from './app.controller.js';
 import { AppService } from './app.service.js';
 import { UsersModule } from './users/users.module.js';
 import { AuthModule } from './auth/auth.module.js';
+import { DeliveriesModule } from './deliveries/deliveries.module.js';
 import { PricingModule } from './pricing/pricing.module.js';
 import { ZonesModule } from './zones/zones.module.js';
 
@@ -43,6 +44,8 @@ import { ZonesModule } from './zones/zones.module.js';
     ZonesModule,
 
     PricingModule,
+
+    DeliveriesModule,
   ],
 
   controllers: [AppController],
