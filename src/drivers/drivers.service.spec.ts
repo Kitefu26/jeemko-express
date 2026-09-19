@@ -1,7 +1,7 @@
-import { NotFoundException } from '@nestjs/common';
 import { getRepositoryToken } from '@nestjs/typeorm';
 import { Test, type TestingModule } from '@nestjs/testing';
 
+import { User, UserRole, UserStatus } from '../users/entities/user.entity.js';
 import { UsersService } from '../users/users.service.js';
 import { DriverSelfAvailability } from './dto/update-driver-availability.dto.js';
 import { DriversService } from './drivers.service.js';
@@ -22,6 +22,7 @@ describe('DriversService', () => {
   };
 
   const driversRepository = {
+    find: vi.fn(),
     findOne: vi.fn(),
     save: vi.fn(),
   };
@@ -41,6 +42,8 @@ describe('DriversService', () => {
       lastName: 'Diop',
       phone: '+221770000000',
       passwordHash: 'must-not-be-exposed',
+      role: UserRole.DRIVER,
+      status: UserStatus.ACTIVE,
     });
 
     const module: TestingModule = await Test.createTestingModule({
@@ -118,5 +121,119 @@ describe('DriversService', () => {
       expect.objectContaining({ availability: DriverAvailability.OFFLINE }),
     );
     expect(profile.availability).toBe(DriverAvailability.OFFLINE);
+  });
+
+  it('lists only available drivers backed by active DRIVER accounts', async () => {
+    const validDriver = {
+      ...driver,
+      availability: DriverAvailability.AVAILABLE,
+      createdAt: new Date('2026-01-01'),
+    };
+    const invalidDriver = {
+      ...validDriver,
+      id: '50000000-0000-4000-8000-000000000002',
+      userId: '30000000-0000-4000-8000-000000000002',
+    };
+    driversRepository.find.mockResolvedValue([validDriver, invalidDriver]);
+    usersService.findById
+      .mockResolvedValueOnce({
+        id: userId,
+        firstName: 'Moussa',
+        lastName: 'Diop',
+        phone: '+221770000000',
+        role: UserRole.DRIVER,
+        status: UserStatus.ACTIVE,
+      })
+      .mockResolvedValueOnce({
+        role: UserRole.DRIVER,
+        status: UserStatus.SUSPENDED,
+      });
+
+    const result = await service.findAvailable();
+
+    expect(driversRepository.find).toHaveBeenCalledWith({
+      where: { availability: DriverAvailability.AVAILABLE },
+      order: { createdAt: 'ASC' },
+    });
+    expect(result).toEqual([
+      expect.objectContaining({
+        driverId,
+        userId,
+        availability: DriverAvailability.AVAILABLE,
+      }),
+    ]);
+  });
+
+  it('validates an available driver and active account in the transaction', async () => {
+    const availableDriver = {
+      ...driver,
+      availability: DriverAvailability.AVAILABLE,
+    };
+    const driverRepository = {
+      findOne: vi.fn().mockResolvedValue(availableDriver),
+    };
+    const userRepository = {
+      findOne: vi.fn().mockResolvedValue({
+        id: userId,
+        role: UserRole.DRIVER,
+        status: UserStatus.ACTIVE,
+      }),
+    };
+    const manager = {
+      getRepository: vi.fn((entity) =>
+        entity === Driver ? driverRepository : userRepository,
+      ),
+    };
+
+    await expect(
+      service.findAvailableForAssignment(driverId, manager as never),
+    ).resolves.toBe(availableDriver);
+    expect(manager.getRepository).toHaveBeenCalledWith(User);
+  });
+
+  it('rejects an unknown driver during assignment', async () => {
+    const manager = {
+      getRepository: vi.fn(() => ({
+        findOne: vi.fn().mockResolvedValue(null),
+      })),
+    };
+
+    await expect(
+      service.findAvailableForAssignment(driverId, manager as never),
+    ).rejects.toThrow('Livreur introuvable');
+  });
+
+  it('rejects an offline driver during assignment', async () => {
+    const manager = {
+      getRepository: vi.fn(() => ({
+        findOne: vi.fn().mockResolvedValue(driver),
+      })),
+    };
+
+    await expect(
+      service.findAvailableForAssignment(driverId, manager as never),
+    ).rejects.toThrow('Le livreur n’est pas disponible');
+  });
+
+  it('rejects a driver linked to an inactive account', async () => {
+    const availableDriver = {
+      ...driver,
+      availability: DriverAvailability.AVAILABLE,
+    };
+    const manager = {
+      getRepository: vi.fn((entity) => ({
+        findOne: vi
+          .fn()
+          .mockResolvedValue(
+            entity === Driver
+              ? availableDriver
+              : { role: UserRole.DRIVER, status: UserStatus.SUSPENDED },
+          ),
+      })),
+    };
+
+    await expect(
+      service.findAvailableForAssignment(driverId, manager as never),
+    ).rejects.toThrow('Le compte du livreur n’est pas actif');
   });
 });

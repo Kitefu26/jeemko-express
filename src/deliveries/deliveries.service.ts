@@ -1,8 +1,13 @@
 import { randomBytes } from 'node:crypto';
 
-import { Injectable, NotFoundException } from '@nestjs/common';
+import {
+  ConflictException,
+  Injectable,
+  NotFoundException,
+} from '@nestjs/common';
 import { DataSource } from 'typeorm';
 
+import { DriversService } from '../drivers/drivers.service.js';
 import { PricingService } from '../pricing/pricing.service.js';
 import type { CreateDeliveryDto } from './dto/create-delivery.dto.js';
 import { DeliveryStatusHistory } from './entities/delivery-status-history.entity.js';
@@ -13,6 +18,7 @@ export class DeliveriesService {
   constructor(
     private readonly dataSource: DataSource,
     private readonly pricingService: PricingService,
+    private readonly driversService: DriversService,
   ) {}
 
   async create(customerId: string, dto: CreateDeliveryDto): Promise<Delivery> {
@@ -92,6 +98,63 @@ export class DeliveriesService {
     }
 
     return delivery;
+  }
+
+  findForAdmin(status?: DeliveryStatus): Promise<Delivery[]> {
+    return this.dataSource.getRepository(Delivery).find({
+      where: status ? { status } : {},
+      order: { createdAt: 'DESC' },
+    });
+  }
+
+  async assignDriver(
+    deliveryId: string,
+    driverId: string,
+    adminUserId: string,
+  ): Promise<Delivery> {
+    return this.dataSource.transaction(async (manager) => {
+      const deliveriesRepository = manager.getRepository(Delivery);
+      const historyRepository = manager.getRepository(DeliveryStatusHistory);
+
+      const delivery = await deliveriesRepository.findOne({
+        where: { id: deliveryId },
+        lock: { mode: 'pessimistic_write' },
+      });
+
+      if (!delivery) {
+        throw new NotFoundException('Livraison introuvable');
+      }
+
+      if (
+        delivery.status !== DeliveryStatus.PENDING &&
+        delivery.status !== DeliveryStatus.CONFIRMED
+      ) {
+        throw new ConflictException(
+          'Cette livraison ne peut plus être affectée',
+        );
+      }
+
+      const driver = await this.driversService.findAvailableForAssignment(
+        driverId,
+        manager,
+      );
+
+      delivery.driverId = driver.id;
+      delivery.status = DeliveryStatus.ASSIGNED;
+      delivery.assignedAt = new Date();
+
+      const savedDelivery = await deliveriesRepository.save(delivery);
+      const history = historyRepository.create({
+        deliveryId: delivery.id,
+        status: DeliveryStatus.ASSIGNED,
+        changedBy: adminUserId,
+        note: null,
+      });
+
+      await historyRepository.save(history);
+
+      return savedDelivery;
+    });
   }
 
   private generateTrackingNumber(): string {

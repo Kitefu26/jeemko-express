@@ -4,6 +4,7 @@ import { TypeOrmModule } from '@nestjs/typeorm';
 
 import { AppController } from './app.controller.js';
 import { AppService } from './app.service.js';
+import { AdminModule } from './admin/admin.module.js';
 import { UsersModule } from './users/users.module.js';
 import { AuthModule } from './auth/auth.module.js';
 import { DeliveriesModule } from './deliveries/deliveries.module.js';
@@ -49,6 +50,8 @@ import { ZonesModule } from './zones/zones.module.js';
     DeliveriesModule,
 
     DriversModule,
+
+    AdminModule,
   ],
 
   controllers: [AppController],

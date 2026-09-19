@@ -1,7 +1,12 @@
-import { Injectable, NotFoundException } from '@nestjs/common';
+import {
+  ConflictException,
+  Injectable,
+  NotFoundException,
+} from '@nestjs/common';
 import { InjectRepository } from '@nestjs/typeorm';
-import type { Repository } from 'typeorm';
+import type { EntityManager, Repository } from 'typeorm';
 
+import { User, UserRole, UserStatus } from '../users/entities/user.entity.js';
 import { UsersService } from '../users/users.service.js';
 import { DriverSelfAvailability } from './dto/update-driver-availability.dto.js';
 import { Driver, DriverAvailability } from './entities/driver.entity.js';
@@ -33,6 +38,71 @@ export class DriversService {
 
     if (!driver) {
       throw new NotFoundException('Livreur introuvable');
+    }
+
+    return driver;
+  }
+
+  async findAvailable() {
+    const drivers = await this.driversRepository.find({
+      where: { availability: DriverAvailability.AVAILABLE },
+      order: { createdAt: 'ASC' },
+    });
+
+    const profiles = await Promise.all(
+      drivers.map(async (driver) => {
+        const user = await this.usersService.findById(driver.userId);
+
+        if (
+          !user ||
+          user.role !== UserRole.DRIVER ||
+          user.status !== UserStatus.ACTIVE
+        ) {
+          return null;
+        }
+
+        return {
+          driverId: driver.id,
+          userId: driver.userId,
+          firstName: user.firstName,
+          lastName: user.lastName,
+          phone: user.phone,
+          vehicleType: driver.vehicleType,
+          vehicleRegistration: driver.vehicleRegistration,
+          availability: driver.availability,
+        };
+      }),
+    );
+
+    return profiles.filter((profile) => profile !== null);
+  }
+
+  async findAvailableForAssignment(
+    id: string,
+    manager: EntityManager,
+  ): Promise<Driver> {
+    const driver = await manager.getRepository(Driver).findOne({
+      where: { id },
+    });
+
+    if (!driver) {
+      throw new NotFoundException('Livreur introuvable');
+    }
+
+    if (driver.availability !== DriverAvailability.AVAILABLE) {
+      throw new ConflictException('Le livreur n’est pas disponible');
+    }
+
+    const user = await manager.getRepository(User).findOne({
+      where: { id: driver.userId },
+    });
+
+    if (
+      !user ||
+      user.role !== UserRole.DRIVER ||
+      user.status !== UserStatus.ACTIVE
+    ) {
+      throw new ConflictException('Le compte du livreur n’est pas actif');
     }
 
     return driver;
