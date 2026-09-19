@@ -2,7 +2,6 @@ import { Injectable, NotFoundException } from '@nestjs/common';
 import { InjectRepository } from '@nestjs/typeorm';
 import type { Repository } from 'typeorm';
 
-import type { GetPricingQuoteDto } from './dto/get-pricing-quote.dto.js';
 import { PricingRule } from './entities/pricing-rule.entity.js';
 import type { Locality } from '../zones/entities/locality.entity.js';
 import { ZonesService } from '../zones/zones.service.js';
@@ -16,10 +15,10 @@ export class PricingService {
     private readonly pricingRulesRepository: Repository<PricingRule>,
   ) {}
 
-  async getQuote(dto: GetPricingQuoteDto) {
+  async calculatePrice(pickupLocalityId: string, deliveryLocalityId: string) {
     const [pickupLocality, deliveryLocality] = await Promise.all([
-      this.findActiveLocality(dto.pickupLocalityId, 'départ'),
-      this.findActiveLocality(dto.deliveryLocalityId, 'destination'),
+      this.findActiveLocality(pickupLocalityId, 'départ'),
+      this.findActiveLocality(deliveryLocalityId, 'destination'),
     ]);
 
     const pricingRule = await this.pricingRulesRepository.findOne({
@@ -37,23 +36,19 @@ export class PricingService {
     }
 
     return {
-      pickupLocality: {
-        id: pickupLocality.id,
-        name: pickupLocality.name,
-        zone: {
-          id: pickupLocality.zone.id,
-          name: pickupLocality.zone.name,
-        },
+      pickup: {
+        localityId: pickupLocality.id,
+        locality: pickupLocality.name,
+        zoneId: pickupLocality.zone.id,
+        zone: pickupLocality.zone.name,
       },
-      deliveryLocality: {
-        id: deliveryLocality.id,
-        name: deliveryLocality.name,
-        zone: {
-          id: deliveryLocality.zone.id,
-          name: deliveryLocality.zone.name,
-        },
+      delivery: {
+        localityId: deliveryLocality.id,
+        locality: deliveryLocality.name,
+        zoneId: deliveryLocality.zone.id,
+        zone: deliveryLocality.zone.name,
       },
-      price: pricingRule.price,
+      price: Number(pricingRule.price),
       currency: 'XOF',
     };
   }

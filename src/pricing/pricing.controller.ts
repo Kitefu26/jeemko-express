@@ -9,6 +9,9 @@ export class PricingController {
 
   @Get('quote')
   getQuote(@Query() dto: GetPricingQuoteDto) {
-    return this.pricingService.getQuote(dto);
+    return this.pricingService.calculatePrice(
+      dto.pickupLocalityId,
+      dto.deliveryLocalityId,
+    );
   }
 }
