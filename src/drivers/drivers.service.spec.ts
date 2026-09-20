@@ -123,6 +123,20 @@ describe('DriversService', () => {
     expect(profile.availability).toBe(DriverAvailability.OFFLINE);
   });
 
+  it.each([DriverSelfAvailability.AVAILABLE, DriverSelfAvailability.OFFLINE])(
+    'prevents a BUSY driver from manually switching to %s',
+    async (availability) => {
+      driver.availability = DriverAvailability.BUSY;
+
+      await expect(
+        service.updateAvailability(userId, availability),
+      ).rejects.toThrow(
+        'Un livreur occupé ne peut pas modifier sa disponibilité',
+      );
+      expect(driversRepository.save).not.toHaveBeenCalled();
+    },
+  );
+
   it('lists only available drivers backed by active DRIVER accounts', async () => {
     const validDriver = {
       ...driver,
@@ -235,5 +249,34 @@ describe('DriversService', () => {
     await expect(
       service.findAvailableForAssignment(driverId, manager as never),
     ).rejects.toThrow('Le compte du livreur n’est pas actif');
+  });
+
+  it('finds and locks a driver profile inside a transaction', async () => {
+    const transactionalRepository = {
+      findOne: vi.fn().mockResolvedValue(driver),
+    };
+    const manager = {
+      getRepository: vi.fn().mockReturnValue(transactionalRepository),
+    };
+
+    await expect(
+      service.findByUserIdInTransaction(userId, manager as never, true),
+    ).resolves.toBe(driver);
+    expect(transactionalRepository.findOne).toHaveBeenCalledWith({
+      where: { userId },
+      lock: { mode: 'pessimistic_write' },
+    });
+  });
+
+  it('returns 404 when no transactional driver profile exists', async () => {
+    const manager = {
+      getRepository: vi.fn().mockReturnValue({
+        findOne: vi.fn().mockResolvedValue(null),
+      }),
+    };
+
+    await expect(
+      service.findByUserIdInTransaction(userId, manager as never),
+    ).rejects.toThrow('Profil livreur introuvable');
   });
 });

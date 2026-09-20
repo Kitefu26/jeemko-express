@@ -2,9 +2,14 @@ import {
   Column,
   CreateDateColumn,
   Entity,
+  JoinColumn,
+  ManyToOne,
   PrimaryGeneratedColumn,
+  type Relation,
   UpdateDateColumn,
 } from 'typeorm';
+
+import type { Locality } from '../../zones/entities/locality.entity.js';
 
 export enum DeliveryStatus {
   PENDING = 'PENDING',
@@ -40,6 +45,10 @@ export class Delivery {
   @Column({ name: 'pickup_locality_id', type: 'uuid' })
   pickupLocalityId: string;
 
+  @ManyToOne('Locality', { nullable: false })
+  @JoinColumn({ name: 'pickup_locality_id' })
+  pickupLocality: Relation<Locality>;
+
   @Column({ name: 'pickup_address', type: 'text' })
   pickupAddress: string;
 
@@ -51,6 +60,10 @@ export class Delivery {
 
   @Column({ name: 'delivery_locality_id', type: 'uuid' })
   deliveryLocalityId: string;
+
+  @ManyToOne('Locality', { nullable: false })
+  @JoinColumn({ name: 'delivery_locality_id' })
+  deliveryLocality: Relation<Locality>;
 
   @Column({ name: 'delivery_address', type: 'text' })
   deliveryAddress: string;

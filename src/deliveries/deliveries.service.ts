@@ -8,6 +8,10 @@ import {
 import { DataSource } from 'typeorm';
 
 import { DriversService } from '../drivers/drivers.service.js';
+import {
+  Driver,
+  DriverAvailability,
+} from '../drivers/entities/driver.entity.js';
 import { PricingService } from '../pricing/pricing.service.js';
 import type { CreateDeliveryDto } from './dto/create-delivery.dto.js';
 import { DeliveryStatusHistory } from './entities/delivery-status-history.entity.js';
@@ -155,6 +159,183 @@ export class DeliveriesService {
 
       return savedDelivery;
     });
+  }
+
+  async findForDriver(userId: string) {
+    const driver = await this.driversService.findByUserId(userId);
+    const deliveries = await this.dataSource.getRepository(Delivery).find({
+      where: { driverId: driver.id },
+      relations: {
+        pickupLocality: true,
+        deliveryLocality: true,
+      },
+      order: { createdAt: 'DESC' },
+    });
+
+    return deliveries.map((delivery) => this.toDriverDelivery(delivery));
+  }
+
+  async findOneForDriver(deliveryId: string, userId: string) {
+    const driver = await this.driversService.findByUserId(userId);
+    const delivery = await this.dataSource.getRepository(Delivery).findOne({
+      where: { id: deliveryId, driverId: driver.id },
+      relations: {
+        pickupLocality: true,
+        deliveryLocality: true,
+      },
+    });
+
+    if (!delivery) {
+      throw new NotFoundException('Livraison introuvable');
+    }
+
+    return this.toDriverDelivery(delivery);
+  }
+
+  async acceptByDriver(deliveryId: string, driverUserId: string) {
+    return this.dataSource.transaction(async (manager) => {
+      const deliveriesRepository = manager.getRepository(Delivery);
+      const driversRepository = manager.getRepository(Driver);
+      const historyRepository = manager.getRepository(DeliveryStatusHistory);
+      const driver = await this.driversService.findByUserIdInTransaction(
+        driverUserId,
+        manager,
+      );
+      const delivery = await deliveriesRepository.findOne({
+        where: { id: deliveryId },
+        lock: { mode: 'pessimistic_write' },
+      });
+
+      this.assertDriverCanTransition(delivery, driver.id);
+
+      const lockedDriver = await this.driversService.findByUserIdInTransaction(
+        driverUserId,
+        manager,
+        true,
+      );
+
+      if (lockedDriver.availability !== DriverAvailability.AVAILABLE) {
+        throw new ConflictException('Le livreur n’est pas disponible');
+      }
+
+      delivery.status = DeliveryStatus.ACCEPTED;
+      lockedDriver.availability = DriverAvailability.BUSY;
+
+      const savedDelivery = await deliveriesRepository.save(delivery);
+      await driversRepository.save(lockedDriver);
+      const history = historyRepository.create({
+        deliveryId: delivery.id,
+        status: DeliveryStatus.ACCEPTED,
+        changedBy: driverUserId,
+        note: null,
+      });
+      await historyRepository.save(history);
+
+      return this.toDriverTransitionResult(savedDelivery);
+    });
+  }
+
+  async refuseByDriver(deliveryId: string, driverUserId: string) {
+    return this.dataSource.transaction(async (manager) => {
+      const deliveriesRepository = manager.getRepository(Delivery);
+      const historyRepository = manager.getRepository(DeliveryStatusHistory);
+      const driver = await this.driversService.findByUserIdInTransaction(
+        driverUserId,
+        manager,
+      );
+      const delivery = await deliveriesRepository.findOne({
+        where: { id: deliveryId },
+        lock: { mode: 'pessimistic_write' },
+      });
+
+      this.assertDriverCanTransition(delivery, driver.id);
+
+      delivery.status = DeliveryStatus.PENDING;
+      delivery.driverId = null;
+      delivery.assignedAt = null;
+
+      const savedDelivery = await deliveriesRepository.save(delivery);
+      const history = historyRepository.create({
+        deliveryId: delivery.id,
+        status: DeliveryStatus.PENDING,
+        changedBy: driverUserId,
+        note: 'Delivery refused by assigned driver',
+      });
+      await historyRepository.save(history);
+
+      return this.toDriverTransitionResult(savedDelivery);
+    });
+  }
+
+  private assertDriverCanTransition(
+    delivery: Delivery | null,
+    driverId: string,
+  ): asserts delivery is Delivery {
+    if (!delivery) {
+      throw new NotFoundException('Livraison introuvable');
+    }
+
+    if (delivery.driverId !== driverId) {
+      if (
+        delivery.driverId === null &&
+        delivery.status !== DeliveryStatus.ASSIGNED
+      ) {
+        throw new ConflictException(
+          'Cette livraison n’est plus en attente de réponse',
+        );
+      }
+
+      throw new NotFoundException('Livraison introuvable');
+    }
+
+    if (delivery.status !== DeliveryStatus.ASSIGNED) {
+      throw new ConflictException(
+        'Cette livraison n’est plus en attente de réponse',
+      );
+    }
+  }
+
+  private toDriverDelivery(delivery: Delivery) {
+    return {
+      id: delivery.id,
+      trackingNumber: delivery.trackingNumber,
+      status: delivery.status,
+      pickupLocality: delivery.pickupLocality
+        ? {
+            id: delivery.pickupLocality.id,
+            name: delivery.pickupLocality.name,
+          }
+        : null,
+      pickupAddress: delivery.pickupAddress,
+      pickupLatitude: delivery.pickupLatitude,
+      pickupLongitude: delivery.pickupLongitude,
+      deliveryLocality: delivery.deliveryLocality
+        ? {
+            id: delivery.deliveryLocality.id,
+            name: delivery.deliveryLocality.name,
+          }
+        : null,
+      deliveryAddress: delivery.deliveryAddress,
+      deliveryLatitude: delivery.deliveryLatitude,
+      deliveryLongitude: delivery.deliveryLongitude,
+      recipientName: delivery.recipientName,
+      recipientPhone: delivery.recipientPhone,
+      packageType: delivery.packageType,
+      packageDescription: delivery.packageDescription,
+      packageWeight: delivery.packageWeight,
+      customerNotes: delivery.customerNotes,
+      assignedAt: delivery.assignedAt,
+      createdAt: delivery.createdAt,
+    };
+  }
+
+  private toDriverTransitionResult(delivery: Delivery) {
+    return {
+      id: delivery.id,
+      trackingNumber: delivery.trackingNumber,
+      status: delivery.status,
+      assignedAt: delivery.assignedAt,
+    };
   }
 
   private generateTrackingNumber(): string {

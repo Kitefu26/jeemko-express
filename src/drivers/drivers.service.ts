@@ -108,6 +108,23 @@ export class DriversService {
     return driver;
   }
 
+  async findByUserIdInTransaction(
+    userId: string,
+    manager: EntityManager,
+    lock = false,
+  ): Promise<Driver> {
+    const driver = await manager.getRepository(Driver).findOne({
+      where: { userId },
+      ...(lock ? { lock: { mode: 'pessimistic_write' as const } } : {}),
+    });
+
+    if (!driver) {
+      throw new NotFoundException('Profil livreur introuvable');
+    }
+
+    return driver;
+  }
+
   async getProfile(userId: string) {
     const [driver, user] = await Promise.all([
       this.findByUserId(userId),
@@ -135,6 +152,12 @@ export class DriversService {
     availability: DriverSelfAvailability,
   ) {
     const driver = await this.findByUserId(userId);
+
+    if (driver.availability === DriverAvailability.BUSY) {
+      throw new ConflictException(
+        'Un livreur occupé ne peut pas modifier sa disponibilité',
+      );
+    }
 
     driver.availability =
       availability === DriverSelfAvailability.AVAILABLE

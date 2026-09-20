@@ -1,4 +1,5 @@
 import {
+  ConflictException,
   NotFoundException,
   UnauthorizedException,
   ValidationPipe,
@@ -169,6 +170,23 @@ describe('DriversController', () => {
 
     expect(response.body.message).toContain('property userId should not exist');
   });
+
+  it.each([DriverAvailability.AVAILABLE, DriverAvailability.OFFLINE])(
+    'returns 409 when a BUSY driver attempts to switch to %s',
+    async (availability) => {
+      driversService.updateAvailability.mockRejectedValue(
+        new ConflictException(
+          'Un livreur occupé ne peut pas modifier sa disponibilité',
+        ),
+      );
+
+      await request(app.getHttpServer())
+        .patch('/drivers/me/availability')
+        .set('Authorization', 'Bearer driver')
+        .send({ availability })
+        .expect(409);
+    },
+  );
 
   it('rejects a missing JWT with 401', async () => {
     await request(app.getHttpServer()).get('/drivers/me').expect(401);

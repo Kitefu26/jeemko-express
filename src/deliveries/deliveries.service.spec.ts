@@ -4,7 +4,10 @@ import { DataSource } from 'typeorm';
 
 import { PricingService } from '../pricing/pricing.service.js';
 import { DriversService } from '../drivers/drivers.service.js';
-import { DriverAvailability } from '../drivers/entities/driver.entity.js';
+import {
+  Driver,
+  DriverAvailability,
+} from '../drivers/entities/driver.entity.js';
 import type { CreateDeliveryDto } from './dto/create-delivery.dto.js';
 import { DeliveriesService } from './deliveries.service.js';
 import { DeliveryStatusHistory } from './entities/delivery-status-history.entity.js';
@@ -14,6 +17,7 @@ describe('DeliveriesService', () => {
   const customerId = '30000000-0000-4000-8000-000000000001';
   const deliveryId = '40000000-0000-4000-8000-000000000001';
   const driverId = '50000000-0000-4000-8000-000000000001';
+  const driverUserId = '30000000-0000-4000-8000-000000000002';
   const adminId = '30000000-0000-4000-8000-000000000003';
 
   const dto: CreateDeliveryDto = {
@@ -46,6 +50,10 @@ describe('DeliveriesService', () => {
     save: vi.fn(),
   };
 
+  const driversRepository = {
+    save: vi.fn(),
+  };
+
   const manager = {
     getRepository: vi.fn(),
   };
@@ -60,15 +68,19 @@ describe('DeliveriesService', () => {
   };
 
   const driversService = {
+    findByUserId: vi.fn(),
+    findByUserIdInTransaction: vi.fn(),
     findAvailableForAssignment: vi.fn(),
   };
 
   beforeEach(async () => {
     vi.clearAllMocks();
 
-    manager.getRepository.mockImplementation((entity) =>
-      entity === Delivery ? deliveriesRepository : historyRepository,
-    );
+    manager.getRepository.mockImplementation((entity) => {
+      if (entity === Delivery) return deliveriesRepository;
+      if (entity === Driver) return driversRepository;
+      return historyRepository;
+    });
     dataSource.transaction.mockImplementation((callback) => callback(manager));
     dataSource.getRepository.mockReturnValue(deliveriesRepository);
     deliveriesRepository.create.mockImplementation((data) => data);
@@ -78,7 +90,14 @@ describe('DeliveriesService', () => {
     }));
     historyRepository.create.mockImplementation((data) => data);
     historyRepository.save.mockResolvedValue({});
+    driversRepository.save.mockImplementation(async (driver) => driver);
     pricingService.calculatePrice.mockResolvedValue({ price: 2000 });
+    driversService.findByUserId.mockResolvedValue({ id: driverId });
+    driversService.findByUserIdInTransaction.mockResolvedValue({
+      id: driverId,
+      userId: driverUserId,
+      availability: DriverAvailability.AVAILABLE,
+    });
     driversService.findAvailableForAssignment.mockResolvedValue({
       id: driverId,
       availability: DriverAvailability.AVAILABLE,
@@ -302,4 +321,242 @@ describe('DeliveriesService', () => {
     ).rejects.toThrow('history failure');
     expect(dataSource.transaction).toHaveBeenCalledOnce();
   });
+
+  it('lists only deliveries assigned to the authenticated driver', async () => {
+    deliveriesRepository.find.mockResolvedValue([]);
+
+    await expect(service.findForDriver(driverUserId)).resolves.toEqual([]);
+    expect(driversService.findByUserId).toHaveBeenCalledWith(driverUserId);
+    expect(deliveriesRepository.find).toHaveBeenCalledWith({
+      where: { driverId },
+      relations: { pickupLocality: true, deliveryLocality: true },
+      order: { createdAt: 'DESC' },
+    });
+  });
+
+  it('returns a safe delivery detail belonging to the driver', async () => {
+    deliveriesRepository.findOne.mockResolvedValue({
+      id: deliveryId,
+      trackingNumber: 'JEX-20260919-ABCDEF123456',
+      status: DeliveryStatus.ASSIGNED,
+      pickupLocality: { id: dto.pickupLocalityId, name: 'Liberté 6' },
+      pickupAddress: dto.pickupAddress,
+      pickupLatitude: dto.pickupLatitude.toString(),
+      pickupLongitude: dto.pickupLongitude.toString(),
+      deliveryLocality: { id: dto.deliveryLocalityId, name: 'Almadies' },
+      deliveryAddress: dto.deliveryAddress,
+      deliveryLatitude: dto.deliveryLatitude.toString(),
+      deliveryLongitude: dto.deliveryLongitude.toString(),
+      recipientName: dto.recipientName,
+      recipientPhone: dto.recipientPhone,
+      packageType: dto.packageType,
+      packageDescription: null,
+      packageWeight: dto.packageWeight?.toString(),
+      customerNotes: dto.customerNotes,
+      assignedAt: new Date(),
+      createdAt: new Date(),
+    });
+
+    const result = await service.findOneForDriver(deliveryId, driverUserId);
+
+    expect(result).toMatchObject({
+      id: deliveryId,
+      trackingNumber: 'JEX-20260919-ABCDEF123456',
+      pickupLocality: { name: 'Liberté 6' },
+      deliveryLocality: { name: 'Almadies' },
+    });
+    expect(result).not.toHaveProperty('customerId');
+    expect(result).not.toHaveProperty('driverId');
+    expect(deliveriesRepository.findOne).toHaveBeenCalledWith({
+      where: { id: deliveryId, driverId },
+      relations: { pickupLocality: true, deliveryLocality: true },
+    });
+  });
+
+  it('does not expose another driver delivery detail', async () => {
+    deliveriesRepository.findOne.mockResolvedValue(null);
+
+    await expect(
+      service.findOneForDriver(deliveryId, driverUserId),
+    ).rejects.toThrow('Livraison introuvable');
+  });
+
+  it('atomically accepts an assigned delivery and marks the driver busy', async () => {
+    const delivery = {
+      id: deliveryId,
+      driverId,
+      status: DeliveryStatus.ASSIGNED,
+    };
+    const driver = {
+      id: driverId,
+      userId: driverUserId,
+      availability: DriverAvailability.AVAILABLE,
+    };
+    deliveriesRepository.findOne.mockResolvedValue(delivery);
+    driversService.findByUserIdInTransaction.mockResolvedValue(driver);
+
+    const result = await service.acceptByDriver(deliveryId, driverUserId);
+
+    expect(deliveriesRepository.findOne).toHaveBeenCalledWith({
+      where: { id: deliveryId },
+      lock: { mode: 'pessimistic_write' },
+    });
+    expect(driversService.findByUserIdInTransaction).toHaveBeenLastCalledWith(
+      driverUserId,
+      manager,
+      true,
+    );
+    expect(result.status).toBe(DeliveryStatus.ACCEPTED);
+    expect(driver.availability).toBe(DriverAvailability.BUSY);
+    expect(driversRepository.save).toHaveBeenCalledWith(driver);
+    expect(historyRepository.create).toHaveBeenCalledWith({
+      deliveryId,
+      status: DeliveryStatus.ACCEPTED,
+      changedBy: driverUserId,
+      note: null,
+    });
+  });
+
+  it('rejects acceptance when the assigned driver is not available', async () => {
+    deliveriesRepository.findOne.mockResolvedValue({
+      id: deliveryId,
+      driverId,
+      status: DeliveryStatus.ASSIGNED,
+    });
+    driversService.findByUserIdInTransaction.mockResolvedValue({
+      id: driverId,
+      availability: DriverAvailability.OFFLINE,
+    });
+
+    await expect(
+      service.acceptByDriver(deliveryId, driverUserId),
+    ).rejects.toThrow('Le livreur n’est pas disponible');
+    expect(deliveriesRepository.save).not.toHaveBeenCalled();
+  });
+
+  it('atomically refuses and releases an assigned delivery', async () => {
+    const delivery = {
+      id: deliveryId,
+      driverId,
+      status: DeliveryStatus.ASSIGNED,
+      assignedAt: new Date(),
+    };
+    deliveriesRepository.findOne.mockResolvedValue(delivery);
+
+    const result = await service.refuseByDriver(deliveryId, driverUserId);
+
+    expect(result).toMatchObject({
+      status: DeliveryStatus.PENDING,
+      assignedAt: null,
+    });
+    expect(delivery).toMatchObject({
+      status: DeliveryStatus.PENDING,
+      driverId: null,
+      assignedAt: null,
+    });
+    expect(driversRepository.save).not.toHaveBeenCalled();
+    expect(historyRepository.create).toHaveBeenCalledWith({
+      deliveryId,
+      status: DeliveryStatus.PENDING,
+      changedBy: driverUserId,
+      note: 'Delivery refused by assigned driver',
+    });
+  });
+
+  it('returns 404 when a transition targets an unknown delivery', async () => {
+    deliveriesRepository.findOne.mockResolvedValue(null);
+
+    await expect(
+      service.acceptByDriver(deliveryId, driverUserId),
+    ).rejects.toBeInstanceOf(NotFoundException);
+  });
+
+  it('returns 404 when the delivery belongs to another driver', async () => {
+    deliveriesRepository.findOne.mockResolvedValue({
+      id: deliveryId,
+      driverId: '50000000-0000-4000-8000-000000000099',
+      status: DeliveryStatus.ASSIGNED,
+    });
+
+    await expect(
+      service.refuseByDriver(deliveryId, driverUserId),
+    ).rejects.toBeInstanceOf(NotFoundException);
+  });
+
+  it.each([DeliveryStatus.ACCEPTED, DeliveryStatus.PENDING])(
+    'returns 409 when delivery status is already %s',
+    async (status) => {
+      deliveriesRepository.findOne.mockResolvedValue({
+        id: deliveryId,
+        driverId: status === DeliveryStatus.PENDING ? null : driverId,
+        status,
+      });
+
+      await expect(
+        service.acceptByDriver(deliveryId, driverUserId),
+      ).rejects.toBeInstanceOf(ConflictException);
+    },
+  );
+
+  it('rejects a second accept attempt with 409', async () => {
+    const delivery = {
+      id: deliveryId,
+      driverId,
+      status: DeliveryStatus.ASSIGNED,
+    };
+    deliveriesRepository.findOne.mockImplementation(async () => delivery);
+
+    await service.acceptByDriver(deliveryId, driverUserId);
+
+    await expect(
+      service.acceptByDriver(deliveryId, driverUserId),
+    ).rejects.toBeInstanceOf(ConflictException);
+  });
+
+  it('rejects a second refuse attempt with 409', async () => {
+    const delivery = {
+      id: deliveryId,
+      driverId,
+      status: DeliveryStatus.ASSIGNED,
+      assignedAt: new Date(),
+    };
+    deliveriesRepository.findOne.mockImplementation(async () => delivery);
+
+    await service.refuseByDriver(deliveryId, driverUserId);
+
+    await expect(
+      service.refuseByDriver(deliveryId, driverUserId),
+    ).rejects.toBeInstanceOf(ConflictException);
+  });
+
+  it('returns 404 when the authenticated user has no driver profile', async () => {
+    driversService.findByUserIdInTransaction.mockRejectedValue(
+      new NotFoundException('Profil livreur introuvable'),
+    );
+
+    await expect(
+      service.acceptByDriver(deliveryId, driverUserId),
+    ).rejects.toThrow('Profil livreur introuvable');
+    expect(deliveriesRepository.findOne).not.toHaveBeenCalled();
+  });
+
+  it.each(['accept', 'refuse'])(
+    'propagates history failure during %s for transaction rollback',
+    async (action) => {
+      deliveriesRepository.findOne.mockResolvedValue({
+        id: deliveryId,
+        driverId,
+        status: DeliveryStatus.ASSIGNED,
+        assignedAt: new Date(),
+      });
+      historyRepository.save.mockRejectedValue(new Error('history failure'));
+
+      const transition =
+        action === 'accept'
+          ? service.acceptByDriver(deliveryId, driverUserId)
+          : service.refuseByDriver(deliveryId, driverUserId);
+      await expect(transition).rejects.toThrow('history failure');
+      expect(dataSource.transaction).toHaveBeenCalledOnce();
+    },
+  );
 });

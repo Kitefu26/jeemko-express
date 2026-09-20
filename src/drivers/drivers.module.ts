@@ -12,6 +12,6 @@ import { DriverGuard } from './guards/driver.guard.js';
   imports: [TypeOrmModule.forFeature([Driver]), AuthModule, UsersModule],
   controllers: [DriversController],
   providers: [DriversService, DriverGuard],
-  exports: [DriversService],
+  exports: [DriversService, DriverGuard],
 })
 export class DriversModule {}
