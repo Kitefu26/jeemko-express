@@ -131,6 +131,9 @@ Endpoints DRIVER protégés par JWT :
 - `GET /drivers/deliveries/:deliveryId`
 - `PATCH /drivers/deliveries/:deliveryId/accept`
 - `PATCH /drivers/deliveries/:deliveryId/refuse`
+- `PATCH /drivers/deliveries/:deliveryId/pick-up`
+- `PATCH /drivers/deliveries/:deliveryId/start-transit`
+- `PATCH /drivers/deliveries/:deliveryId/deliver`
 
 Workflow :
 
@@ -138,19 +141,21 @@ Workflow :
 PENDING / CONFIRMED
        ↓ ADMIN ASSIGN
 ASSIGNED
-       ↓
-       ├── DRIVER ACCEPT
-       │        ↓
-       │     ACCEPTED
-       │        ↓
-       │   driver = BUSY
+       ├── DRIVER REFUSE → PENDING
+       │                    driver_id = NULL
+       │                    assigned_at = NULL
+       │                    driver = AVAILABLE
        │
-       └── DRIVER REFUSE
+       └── DRIVER ACCEPT
                 ↓
-             PENDING
+             ACCEPTED
+                ↓ PICK_UP
+             PICKED_UP
+                ↓ START_TRANSIT
+             IN_TRANSIT
+                ↓ DELIVER
+             DELIVERED
                 ↓
-           driver_id = NULL
-           assigned_at = NULL
            driver = AVAILABLE
 ```
 
@@ -161,10 +166,15 @@ Responsabilités :
 - Accepter ou refuser uniquement une livraison `ASSIGNED`
 - Passer atomiquement la livraison à `ACCEPTED`, le driver à `BUSY` et créer l'historique `ACCEPTED`
 - Lors d'un refus, remettre atomiquement la livraison à `PENDING`, supprimer son affectation et créer un historique `PENDING` portant une note de refus
+- Autoriser exclusivement les transitions `ACCEPTED → PICKED_UP`, `PICKED_UP → IN_TRANSIT` et `IN_TRANSIT → DELIVERED`
+- Retourner `409 Conflict` pour toute transition métier invalide
+- Renseigner `picked_up_at` lors du passage à `PICKED_UP` et `delivered_at` lors du passage à `DELIVERED`
+- Conserver le driver `BUSY` pendant `ACCEPTED`, `PICKED_UP` et `IN_TRANSIT`, puis le repasser automatiquement à `AVAILABLE` lors de `DELIVERED`
+- Créer une entrée dans `delivery_status_history` pour chaque transition opérationnelle
 - Déduire `changed_by` du `users.id` présent dans le JWT DRIVER
-- Verrouiller la livraison en écriture pendant les transitions afin qu'une seule réponse concurrente réussisse
+- Verrouiller la livraison et le driver dans une transaction afin qu'une seule transition concurrente réussisse
 
-La disponibilité `BUSY` est contrôlée par le backend. Un driver `BUSY` ne peut pas repasser manuellement à `AVAILABLE` ou `OFFLINE`. Le refus conserve le driver en `AVAILABLE`. Aucun statut `REFUSED` n'est ajouté : le refus est conservé dans `delivery_status_history` grâce à la note associée.
+La disponibilité `BUSY` est contrôlée par le backend. Un driver `BUSY` ne peut pas repasser manuellement à `AVAILABLE` ou `OFFLINE`. Le refus conserve le driver en `AVAILABLE`. Aucun statut `REFUSED` n'est ajouté : le refus est conservé dans `delivery_status_history` grâce à la note associée. Une livraison opérationnelle ne peut être modifiée que par le driver auquel elle est affectée ; les autres drivers reçoivent une réponse `404`.
 
 ### État d'avancement
 
@@ -180,7 +190,8 @@ Implémentés :
 - `DriversModule` — Phase 1
 - Affectation ADMIN des livraisons
 - Réponse DRIVER à une affectation
+- Cycle opérationnel DRIVER jusqu'à `DELIVERED`
 
 Prochaine étape :
 
-- Prise en charge et progression d'une livraison (`PICKED_UP`, `IN_TRANSIT`, `DELIVERED`)
+- À définir ; notifications, GPS et WebSocket ne sont pas encore implémentés
