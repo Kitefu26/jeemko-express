@@ -267,6 +267,111 @@ export class DeliveriesService {
     });
   }
 
+  pickUpByDriver(deliveryId: string, driverUserId: string) {
+    return this.progressByDriver(
+      deliveryId,
+      driverUserId,
+      DeliveryStatus.ACCEPTED,
+      DeliveryStatus.PICKED_UP,
+    );
+  }
+
+  startTransitByDriver(deliveryId: string, driverUserId: string) {
+    return this.progressByDriver(
+      deliveryId,
+      driverUserId,
+      DeliveryStatus.PICKED_UP,
+      DeliveryStatus.IN_TRANSIT,
+    );
+  }
+
+  deliverByDriver(deliveryId: string, driverUserId: string) {
+    return this.progressByDriver(
+      deliveryId,
+      driverUserId,
+      DeliveryStatus.IN_TRANSIT,
+      DeliveryStatus.DELIVERED,
+    );
+  }
+
+  private async progressByDriver(
+    deliveryId: string,
+    driverUserId: string,
+    expectedStatus: DeliveryStatus,
+    nextStatus: DeliveryStatus,
+  ) {
+    return this.dataSource.transaction(async (manager) => {
+      const deliveriesRepository = manager.getRepository(Delivery);
+      const driversRepository = manager.getRepository(Driver);
+      const historyRepository = manager.getRepository(DeliveryStatusHistory);
+      const driver = await this.driversService.findByUserIdInTransaction(
+        driverUserId,
+        manager,
+      );
+      const delivery = await deliveriesRepository.findOne({
+        where: { id: deliveryId },
+        lock: { mode: 'pessimistic_write' },
+      });
+
+      this.assertDriverOwnsDelivery(delivery, driver.id);
+
+      if (delivery.status !== expectedStatus) {
+        throw new ConflictException(
+          `Transition ${delivery.status} vers ${nextStatus} non autorisée`,
+        );
+      }
+
+      const lockedDriver = await this.driversService.findByUserIdInTransaction(
+        driverUserId,
+        manager,
+        true,
+      );
+
+      if (lockedDriver.availability !== DriverAvailability.BUSY) {
+        throw new ConflictException(
+          'Le livreur doit être occupé pour effectuer cette transition',
+        );
+      }
+
+      const transitionedAt = new Date();
+      delivery.status = nextStatus;
+
+      if (nextStatus === DeliveryStatus.PICKED_UP) {
+        delivery.pickedUpAt = transitionedAt;
+      }
+
+      if (nextStatus === DeliveryStatus.DELIVERED) {
+        delivery.deliveredAt = transitionedAt;
+        lockedDriver.availability = DriverAvailability.AVAILABLE;
+      }
+
+      const savedDelivery = await deliveriesRepository.save(delivery);
+
+      if (nextStatus === DeliveryStatus.DELIVERED) {
+        await driversRepository.save(lockedDriver);
+      }
+
+      const history = historyRepository.create({
+        deliveryId: delivery.id,
+        status: nextStatus,
+        changedBy: driverUserId,
+        note: null,
+      });
+      await historyRepository.save(history);
+
+      return this.toDriverTransitionResult(savedDelivery);
+    });
+  }
+
+  private assertDriverOwnsDelivery(
+    delivery: Delivery | null,
+    driverId: string,
+  ): asserts delivery is Delivery {
+    if (!delivery || delivery.driverId !== driverId) {
+      throw new NotFoundException('Livraison introuvable');
+    }
+  }
+
   private assertDriverCanTransition(
     delivery: Delivery | null,
     driverId: string,
@@ -325,6 +430,8 @@ export class DeliveriesService {
       packageWeight: delivery.packageWeight,
       customerNotes: delivery.customerNotes,
       assignedAt: delivery.assignedAt,
+      pickedUpAt: delivery.pickedUpAt,
+      deliveredAt: delivery.deliveredAt,
       createdAt: delivery.createdAt,
     };
   }
@@ -335,6 +442,8 @@ export class DeliveriesService {
       trackingNumber: delivery.trackingNumber,
       status: delivery.status,
       assignedAt: delivery.assignedAt,
+      pickedUpAt: delivery.pickedUpAt,
+      deliveredAt: delivery.deliveredAt,
     };
   }
 

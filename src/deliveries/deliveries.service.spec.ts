@@ -434,6 +434,23 @@ describe('DeliveriesService', () => {
     expect(deliveriesRepository.save).not.toHaveBeenCalled();
   });
 
+  it('rejects a second assigned delivery when the driver is already busy', async () => {
+    deliveriesRepository.findOne.mockResolvedValue({
+      id: deliveryId,
+      driverId,
+      status: DeliveryStatus.ASSIGNED,
+    });
+    driversService.findByUserIdInTransaction.mockResolvedValue({
+      id: driverId,
+      availability: DriverAvailability.BUSY,
+    });
+
+    await expect(
+      service.acceptByDriver(deliveryId, driverUserId),
+    ).rejects.toBeInstanceOf(ConflictException);
+    expect(deliveriesRepository.save).not.toHaveBeenCalled();
+  });
+
   it('atomically refuses and releases an assigned delivery', async () => {
     const delivery = {
       id: deliveryId,
@@ -555,6 +572,235 @@ describe('DeliveriesService', () => {
         action === 'accept'
           ? service.acceptByDriver(deliveryId, driverUserId)
           : service.refuseByDriver(deliveryId, driverUserId);
+      await expect(transition).rejects.toThrow('history failure');
+      expect(dataSource.transaction).toHaveBeenCalledOnce();
+    },
+  );
+
+  it('transitions ACCEPTED to PICKED_UP with timestamp and history while keeping BUSY', async () => {
+    const delivery = {
+      id: deliveryId,
+      driverId,
+      status: DeliveryStatus.ACCEPTED,
+      pickedUpAt: null,
+    };
+    const driver = {
+      id: driverId,
+      availability: DriverAvailability.BUSY,
+    };
+    deliveriesRepository.findOne.mockResolvedValue(delivery);
+    driversService.findByUserIdInTransaction.mockResolvedValue(driver);
+
+    const result = await service.pickUpByDriver(deliveryId, driverUserId);
+
+    expect(result.status).toBe(DeliveryStatus.PICKED_UP);
+    expect(delivery.pickedUpAt).toBeInstanceOf(Date);
+    expect(driver.availability).toBe(DriverAvailability.BUSY);
+    expect(driversRepository.save).not.toHaveBeenCalled();
+    expect(historyRepository.create).toHaveBeenCalledWith({
+      deliveryId,
+      status: DeliveryStatus.PICKED_UP,
+      changedBy: driverUserId,
+      note: null,
+    });
+  });
+
+  it('transitions PICKED_UP to IN_TRANSIT with history while keeping BUSY', async () => {
+    const delivery = {
+      id: deliveryId,
+      driverId,
+      status: DeliveryStatus.PICKED_UP,
+    };
+    const driver = {
+      id: driverId,
+      availability: DriverAvailability.BUSY,
+    };
+    deliveriesRepository.findOne.mockResolvedValue(delivery);
+    driversService.findByUserIdInTransaction.mockResolvedValue(driver);
+
+    const result = await service.startTransitByDriver(deliveryId, driverUserId);
+
+    expect(result.status).toBe(DeliveryStatus.IN_TRANSIT);
+    expect(driver.availability).toBe(DriverAvailability.BUSY);
+    expect(driversRepository.save).not.toHaveBeenCalled();
+    expect(historyRepository.create).toHaveBeenCalledWith({
+      deliveryId,
+      status: DeliveryStatus.IN_TRANSIT,
+      changedBy: driverUserId,
+      note: null,
+    });
+  });
+
+  it('transitions IN_TRANSIT to DELIVERED and releases the driver', async () => {
+    const delivery = {
+      id: deliveryId,
+      driverId,
+      status: DeliveryStatus.IN_TRANSIT,
+      deliveredAt: null,
+    };
+    const driver = {
+      id: driverId,
+      availability: DriverAvailability.BUSY,
+    };
+    deliveriesRepository.findOne.mockResolvedValue(delivery);
+    driversService.findByUserIdInTransaction.mockResolvedValue(driver);
+
+    const result = await service.deliverByDriver(deliveryId, driverUserId);
+
+    expect(result.status).toBe(DeliveryStatus.DELIVERED);
+    expect(delivery.deliveredAt).toBeInstanceOf(Date);
+    expect(driver.availability).toBe(DriverAvailability.AVAILABLE);
+    expect(driversRepository.save).toHaveBeenCalledWith(driver);
+    expect(historyRepository.create).toHaveBeenCalledWith({
+      deliveryId,
+      status: DeliveryStatus.DELIVERED,
+      changedBy: driverUserId,
+      note: null,
+    });
+  });
+
+  it.each([
+    ['pick-up', DeliveryStatus.ASSIGNED],
+    ['start-transit', DeliveryStatus.ACCEPTED],
+    ['deliver', DeliveryStatus.PICKED_UP],
+  ] as const)(
+    'rejects invalid %s status transition with 409',
+    async (action, status) => {
+      deliveriesRepository.findOne.mockResolvedValue({
+        id: deliveryId,
+        driverId,
+        status,
+      });
+      driversService.findByUserIdInTransaction.mockResolvedValue({
+        id: driverId,
+        availability: DriverAvailability.BUSY,
+      });
+
+      const transition =
+        action === 'pick-up'
+          ? service.pickUpByDriver(deliveryId, driverUserId)
+          : action === 'start-transit'
+            ? service.startTransitByDriver(deliveryId, driverUserId)
+            : service.deliverByDriver(deliveryId, driverUserId);
+
+      await expect(transition).rejects.toBeInstanceOf(ConflictException);
+      expect(historyRepository.save).not.toHaveBeenCalled();
+    },
+  );
+
+  it.each(['pick-up', 'start-transit', 'deliver'] as const)(
+    'returns 404 when %s targets another driver delivery',
+    async (action) => {
+      deliveriesRepository.findOne.mockResolvedValue({
+        id: deliveryId,
+        driverId: '50000000-0000-4000-8000-000000000099',
+        status:
+          action === 'pick-up'
+            ? DeliveryStatus.ACCEPTED
+            : action === 'start-transit'
+              ? DeliveryStatus.PICKED_UP
+              : DeliveryStatus.IN_TRANSIT,
+      });
+
+      const transition =
+        action === 'pick-up'
+          ? service.pickUpByDriver(deliveryId, driverUserId)
+          : action === 'start-transit'
+            ? service.startTransitByDriver(deliveryId, driverUserId)
+            : service.deliverByDriver(deliveryId, driverUserId);
+
+      await expect(transition).rejects.toBeInstanceOf(NotFoundException);
+    },
+  );
+
+  it.each(['pick-up', 'start-transit', 'deliver'] as const)(
+    'rejects %s when the driver is not BUSY',
+    async (action) => {
+      deliveriesRepository.findOne.mockResolvedValue({
+        id: deliveryId,
+        driverId,
+        status:
+          action === 'pick-up'
+            ? DeliveryStatus.ACCEPTED
+            : action === 'start-transit'
+              ? DeliveryStatus.PICKED_UP
+              : DeliveryStatus.IN_TRANSIT,
+      });
+      driversService.findByUserIdInTransaction.mockResolvedValue({
+        id: driverId,
+        availability: DriverAvailability.AVAILABLE,
+      });
+
+      const transition =
+        action === 'pick-up'
+          ? service.pickUpByDriver(deliveryId, driverUserId)
+          : action === 'start-transit'
+            ? service.startTransitByDriver(deliveryId, driverUserId)
+            : service.deliverByDriver(deliveryId, driverUserId);
+
+      await expect(transition).rejects.toBeInstanceOf(ConflictException);
+      expect(deliveriesRepository.save).not.toHaveBeenCalled();
+    },
+  );
+
+  it.each(['pick-up', 'start-transit', 'deliver'] as const)(
+    'rejects a double %s with 409',
+    async (action) => {
+      const delivery = {
+        id: deliveryId,
+        driverId,
+        status:
+          action === 'pick-up'
+            ? DeliveryStatus.ACCEPTED
+            : action === 'start-transit'
+              ? DeliveryStatus.PICKED_UP
+              : DeliveryStatus.IN_TRANSIT,
+        pickedUpAt: null,
+        deliveredAt: null,
+      };
+      const driver = {
+        id: driverId,
+        availability: DriverAvailability.BUSY,
+      };
+      deliveriesRepository.findOne.mockImplementation(async () => delivery);
+      driversService.findByUserIdInTransaction.mockResolvedValue(driver);
+
+      const runTransition = () =>
+        action === 'pick-up'
+          ? service.pickUpByDriver(deliveryId, driverUserId)
+          : action === 'start-transit'
+            ? service.startTransitByDriver(deliveryId, driverUserId)
+            : service.deliverByDriver(deliveryId, driverUserId);
+      await runTransition();
+      await expect(runTransition()).rejects.toBeInstanceOf(ConflictException);
+    },
+  );
+
+  it.each([
+    ['pick-up', DeliveryStatus.ACCEPTED],
+    ['start-transit', DeliveryStatus.PICKED_UP],
+    ['deliver', DeliveryStatus.IN_TRANSIT],
+  ] as const)(
+    'propagates %s history failure for rollback',
+    async (action, status) => {
+      deliveriesRepository.findOne.mockResolvedValue({
+        id: deliveryId,
+        driverId,
+        status,
+      });
+      driversService.findByUserIdInTransaction.mockResolvedValue({
+        id: driverId,
+        availability: DriverAvailability.BUSY,
+      });
+      historyRepository.save.mockRejectedValue(new Error('history failure'));
+
+      const transition =
+        action === 'pick-up'
+          ? service.pickUpByDriver(deliveryId, driverUserId)
+          : action === 'start-transit'
+            ? service.startTransitByDriver(deliveryId, driverUserId)
+            : service.deliverByDriver(deliveryId, driverUserId);
+
       await expect(transition).rejects.toThrow('history failure');
       expect(dataSource.transaction).toHaveBeenCalledOnce();
     },

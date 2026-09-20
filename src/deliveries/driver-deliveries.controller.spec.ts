@@ -25,6 +25,9 @@ describe('DriverDeliveriesController', () => {
     findOneForDriver: vi.fn(),
     acceptByDriver: vi.fn(),
     refuseByDriver: vi.fn(),
+    pickUpByDriver: vi.fn(),
+    startTransitByDriver: vi.fn(),
+    deliverByDriver: vi.fn(),
   };
 
   beforeEach(async () => {
@@ -92,6 +95,18 @@ describe('DriverDeliveriesController', () => {
       driverId: null,
       assignedAt: null,
     });
+    deliveriesService.pickUpByDriver.mockResolvedValue({
+      id: deliveryId,
+      status: DeliveryStatus.PICKED_UP,
+    });
+    deliveriesService.startTransitByDriver.mockResolvedValue({
+      id: deliveryId,
+      status: DeliveryStatus.IN_TRANSIT,
+    });
+    deliveriesService.deliverByDriver.mockResolvedValue({
+      id: deliveryId,
+      status: DeliveryStatus.DELIVERED,
+    });
   });
 
   afterEach(async () => {
@@ -156,7 +171,28 @@ describe('DriverDeliveriesController', () => {
     );
   });
 
-  it.each(['accept', 'refuse'])(
+  it.each([
+    ['pick-up', 'pickUpByDriver', DeliveryStatus.PICKED_UP],
+    ['start-transit', 'startTransitByDriver', DeliveryStatus.IN_TRANSIT],
+    ['deliver', 'deliverByDriver', DeliveryStatus.DELIVERED],
+  ] as const)(
+    'PATCH %s delegates the transition using JWT identity',
+    async (action, method, status) => {
+      const response = await request(app.getHttpServer())
+        .patch(`/drivers/deliveries/${deliveryId}/${action}`)
+        .set('Authorization', 'Bearer driver')
+        .send({})
+        .expect(200);
+
+      expect(response.body.status).toBe(status);
+      expect(deliveriesService[method]).toHaveBeenCalledWith(
+        deliveryId,
+        driverUserId,
+      );
+    },
+  );
+
+  it.each(['accept', 'refuse', 'pick-up', 'start-transit', 'deliver'])(
     'rejects forbidden body fields on %s',
     async (action) => {
       const response = await request(app.getHttpServer())
@@ -167,6 +203,21 @@ describe('DriverDeliveriesController', () => {
 
       expect(response.body.message).toContain(
         'property driverId should not exist',
+      );
+    },
+  );
+
+  it.each(['status', 'userId', 'availability', 'changedBy'])(
+    'rejects the forbidden field %s on an operational transition',
+    async (field) => {
+      const response = await request(app.getHttpServer())
+        .patch(`/drivers/deliveries/${deliveryId}/pick-up`)
+        .set('Authorization', 'Bearer driver')
+        .send({ [field]: 'CLIENT_VALUE' })
+        .expect(400);
+
+      expect(response.body.message).toContain(
+        `property ${field} should not exist`,
       );
     },
   );
@@ -187,7 +238,7 @@ describe('DriverDeliveriesController', () => {
 
   it('rejects an invalid delivery UUID with 400', async () => {
     await request(app.getHttpServer())
-      .patch('/drivers/deliveries/not-a-uuid/accept')
+      .patch('/drivers/deliveries/not-a-uuid/pick-up')
       .set('Authorization', 'Bearer driver')
       .send({})
       .expect(400);

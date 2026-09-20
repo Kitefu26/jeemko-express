@@ -50,4 +50,34 @@ export class DriverDeliveriesController {
   ) {
     return this.deliveriesService.refuseByDriver(deliveryId, request.user.id);
   }
+
+  @Patch(':deliveryId/pick-up')
+  pickUp(
+    @Req() request: AuthenticatedRequest,
+    @Param('deliveryId', ParseUUIDPipe) deliveryId: string,
+    @Body() _dto: DriverDeliveryActionDto,
+  ) {
+    return this.deliveriesService.pickUpByDriver(deliveryId, request.user.id);
+  }
+
+  @Patch(':deliveryId/start-transit')
+  startTransit(
+    @Req() request: AuthenticatedRequest,
+    @Param('deliveryId', ParseUUIDPipe) deliveryId: string,
+    @Body() _dto: DriverDeliveryActionDto,
+  ) {
+    return this.deliveriesService.startTransitByDriver(
+      deliveryId,
+      request.user.id,
+    );
+  }
+
+  @Patch(':deliveryId/deliver')
+  deliver(
+    @Req() request: AuthenticatedRequest,
+    @Param('deliveryId', ParseUUIDPipe) deliveryId: string,
+    @Body() _dto: DriverDeliveryActionDto,
+  ) {
+    return this.deliveriesService.deliverByDriver(deliveryId, request.user.id);
+  }
 }
