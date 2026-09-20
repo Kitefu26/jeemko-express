@@ -97,7 +97,7 @@ Responsabilités :
 - Exposer le profil associé au compte DRIVER authentifié sans données sensibles
 - Déduire `user_id` du JWT et ne jamais l'accepter depuis le frontend
 - Permettre au livreur de passer entre `OFFLINE` et `AVAILABLE`
-- Réserver la disponibilité `BUSY` au futur workflow métier backend
+- Réserver la disponibilité `BUSY` au workflow métier backend
 - Fournir des méthodes de recherche par `userId` et par identifiant driver pour les phases suivantes
 
 La phase 1 ne permet ni la création ou la promotion autonome d'un livreur, ni l'affectation ou le traitement des livraisons.
@@ -121,7 +121,50 @@ Responsabilités :
 - Passer atomiquement la livraison à `ASSIGNED`, renseigner `driver_id` et `assigned_at`, puis créer l'entrée `ASSIGNED` dans `delivery_status_history`
 - Verrouiller la livraison en écriture pendant la transaction afin d'empêcher deux affectations concurrentes
 
-L'affectation ne passe pas encore le livreur à `BUSY`. Il reste `AVAILABLE` jusqu'à la future acceptation de la livraison par le livreur.
+L'affectation ne passe pas le livreur à `BUSY`. Il reste `AVAILABLE` jusqu'à l'acceptation de la livraison par le livreur.
+
+### Réponse DRIVER à une affectation
+
+Endpoints DRIVER protégés par JWT :
+
+- `GET /drivers/deliveries`
+- `GET /drivers/deliveries/:deliveryId`
+- `PATCH /drivers/deliveries/:deliveryId/accept`
+- `PATCH /drivers/deliveries/:deliveryId/refuse`
+
+Workflow :
+
+```text
+PENDING / CONFIRMED
+       ↓ ADMIN ASSIGN
+ASSIGNED
+       ↓
+       ├── DRIVER ACCEPT
+       │        ↓
+       │     ACCEPTED
+       │        ↓
+       │   driver = BUSY
+       │
+       └── DRIVER REFUSE
+                ↓
+             PENDING
+                ↓
+           driver_id = NULL
+           assigned_at = NULL
+           driver = AVAILABLE
+```
+
+Responsabilités :
+
+- Limiter la liste et le détail aux livraisons affectées au driver authentifié
+- Retourner `404` sans exposer une livraison affectée à un autre driver
+- Accepter ou refuser uniquement une livraison `ASSIGNED`
+- Passer atomiquement la livraison à `ACCEPTED`, le driver à `BUSY` et créer l'historique `ACCEPTED`
+- Lors d'un refus, remettre atomiquement la livraison à `PENDING`, supprimer son affectation et créer un historique `PENDING` portant une note de refus
+- Déduire `changed_by` du `users.id` présent dans le JWT DRIVER
+- Verrouiller la livraison en écriture pendant les transitions afin qu'une seule réponse concurrente réussisse
+
+La disponibilité `BUSY` est contrôlée par le backend. Un driver `BUSY` ne peut pas repasser manuellement à `AVAILABLE` ou `OFFLINE`. Le refus conserve le driver en `AVAILABLE`. Aucun statut `REFUSED` n'est ajouté : le refus est conservé dans `delivery_status_history` grâce à la note associée.
 
 ### État d'avancement
 
@@ -136,7 +179,8 @@ Implémentés :
 - `DeliveriesModule` — Phase 1
 - `DriversModule` — Phase 1
 - Affectation ADMIN des livraisons
+- Réponse DRIVER à une affectation
 
 Prochaine étape :
 
-- Acceptation ou refus d'une affectation par le livreur
+- Prise en charge et progression d'une livraison (`PICKED_UP`, `IN_TRANSIT`, `DELIVERED`)
