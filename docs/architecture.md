@@ -176,6 +176,49 @@ Responsabilités :
 
 La disponibilité `BUSY` est contrôlée par le backend. Un driver `BUSY` ne peut pas repasser manuellement à `AVAILABLE` ou `OFFLINE`. Le refus conserve le driver en `AVAILABLE`. Aucun statut `REFUSED` n'est ajouté : le refus est conservé dans `delivery_status_history` grâce à la note associée. Une livraison opérationnelle ne peut être modifiée que par le driver auquel elle est affectée ; les autres drivers reçoivent une réponse `404`.
 
+### NotificationsModule — Phase 1
+
+Endpoints protégés par JWT et accessibles aux rôles CLIENT, DRIVER et ADMIN :
+
+- `GET /notifications`
+- `GET /notifications?unread=true`
+- `GET /notifications/unread-count`
+- `PATCH /notifications/:notificationId/read`
+- `PATCH /notifications/read-all`
+
+Types de notifications :
+
+- `DELIVERY_ASSIGNED`
+- `DELIVERY_ACCEPTED`
+- `DELIVERY_REFUSED`
+- `DELIVERY_PICKED_UP`
+- `DELIVERY_IN_TRANSIT`
+- `DELIVERY_DELIVERED`
+
+Responsabilités :
+
+- Persister les notifications internes dans PostgreSQL
+- Réserver leur création aux événements métier du backend ; aucun endpoint public de création n'existe
+- Identifier le destinataire exclusivement par `users.id`
+- Isoler la consultation, le compteur et les opérations de lecture avec l'identité issue du JWT
+- Conserver une référence directe `delivery_id` sans charger inutilement les entités User ou Delivery
+- Créer la notification dans la même transaction TypeORM que l'affectation ou la transition de livraison correspondante
+- Annuler toute la transaction métier si la création de la notification échoue
+- Gérer `is_read` et renseigner `read_at` lors de la lecture individuelle ou globale
+
+Événements notifiés :
+
+```text
+ADMIN ASSIGN     → DELIVERY_ASSIGNED   → DRIVER
+DRIVER ACCEPT    → DELIVERY_ACCEPTED   → CLIENT
+DRIVER REFUSE    → DELIVERY_REFUSED    → CLIENT
+PICKED_UP        → DELIVERY_PICKED_UP  → CLIENT
+IN_TRANSIT       → DELIVERY_IN_TRANSIT → CLIENT
+DELIVERED        → DELIVERY_DELIVERED  → CLIENT
+```
+
+Cette phase ne contient aucun push mobile, Firebase/FCM, email, SMS ou WebSocket.
+
 ### État d'avancement
 
 Implémentés :
@@ -191,7 +234,8 @@ Implémentés :
 - Affectation ADMIN des livraisons
 - Réponse DRIVER à une affectation
 - Cycle opérationnel DRIVER jusqu'à `DELIVERED`
+- `NotificationsModule` — Phase 1
 
 Prochaine étape :
 
-- À définir ; notifications, GPS et WebSocket ne sont pas encore implémentés
+- À définir ; GPS, WebSocket et notifications push ne sont pas encore implémentés
