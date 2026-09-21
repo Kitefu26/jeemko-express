@@ -8,6 +8,8 @@ import {
   Driver,
   DriverAvailability,
 } from '../drivers/entities/driver.entity.js';
+import { NotificationType } from '../notifications/entities/notification.entity.js';
+import { NotificationsService } from '../notifications/notifications.service.js';
 import type { CreateDeliveryDto } from './dto/create-delivery.dto.js';
 import { DeliveriesService } from './deliveries.service.js';
 import { DeliveryStatusHistory } from './entities/delivery-status-history.entity.js';
@@ -73,6 +75,10 @@ describe('DeliveriesService', () => {
     findAvailableForAssignment: vi.fn(),
   };
 
+  const notificationsService = {
+    createDeliveryNotificationWithManager: vi.fn(),
+  };
+
   beforeEach(async () => {
     vi.clearAllMocks();
 
@@ -100,8 +106,12 @@ describe('DeliveriesService', () => {
     });
     driversService.findAvailableForAssignment.mockResolvedValue({
       id: driverId,
+      userId: driverUserId,
       availability: DriverAvailability.AVAILABLE,
     });
+    notificationsService.createDeliveryNotificationWithManager.mockResolvedValue(
+      {},
+    );
 
     const module: TestingModule = await Test.createTestingModule({
       providers: [
@@ -117,6 +127,10 @@ describe('DeliveriesService', () => {
         {
           provide: DriversService,
           useValue: driversService,
+        },
+        {
+          provide: NotificationsService,
+          useValue: notificationsService,
         },
       ],
     }).compile();
@@ -266,6 +280,14 @@ describe('DeliveriesService', () => {
         changedBy: adminId,
         note: null,
       });
+      expect(
+        notificationsService.createDeliveryNotificationWithManager,
+      ).toHaveBeenCalledWith(
+        manager,
+        driverUserId,
+        deliveryId,
+        NotificationType.DELIVERY_ASSIGNED,
+      );
       expect(dataSource.transaction).toHaveBeenCalledOnce();
     },
   );
@@ -319,6 +341,24 @@ describe('DeliveriesService', () => {
     await expect(
       service.assignDriver(deliveryId, driverId, adminId),
     ).rejects.toThrow('history failure');
+    expect(dataSource.transaction).toHaveBeenCalledOnce();
+  });
+
+  it('propagates assignment notification failure for transaction rollback', async () => {
+    deliveriesRepository.findOne.mockResolvedValue({
+      id: deliveryId,
+      driverId: null,
+      status: DeliveryStatus.PENDING,
+      assignedAt: null,
+    });
+    notificationsService.createDeliveryNotificationWithManager.mockRejectedValue(
+      new Error('notification failure'),
+    );
+
+    await expect(
+      service.assignDriver(deliveryId, driverId, adminId),
+    ).rejects.toThrow('notification failure');
+    expect(historyRepository.save).toHaveBeenCalledOnce();
     expect(dataSource.transaction).toHaveBeenCalledOnce();
   });
 
@@ -384,6 +424,7 @@ describe('DeliveriesService', () => {
   it('atomically accepts an assigned delivery and marks the driver busy', async () => {
     const delivery = {
       id: deliveryId,
+      customerId,
       driverId,
       status: DeliveryStatus.ASSIGNED,
     };
@@ -415,6 +456,14 @@ describe('DeliveriesService', () => {
       changedBy: driverUserId,
       note: null,
     });
+    expect(
+      notificationsService.createDeliveryNotificationWithManager,
+    ).toHaveBeenCalledWith(
+      manager,
+      customerId,
+      deliveryId,
+      NotificationType.DELIVERY_ACCEPTED,
+    );
   });
 
   it('rejects acceptance when the assigned driver is not available', async () => {
@@ -454,6 +503,7 @@ describe('DeliveriesService', () => {
   it('atomically refuses and releases an assigned delivery', async () => {
     const delivery = {
       id: deliveryId,
+      customerId,
       driverId,
       status: DeliveryStatus.ASSIGNED,
       assignedAt: new Date(),
@@ -478,6 +528,14 @@ describe('DeliveriesService', () => {
       changedBy: driverUserId,
       note: 'Delivery refused by assigned driver',
     });
+    expect(
+      notificationsService.createDeliveryNotificationWithManager,
+    ).toHaveBeenCalledWith(
+      manager,
+      customerId,
+      deliveryId,
+      NotificationType.DELIVERY_REFUSED,
+    );
   });
 
   it('returns 404 when a transition targets an unknown delivery', async () => {
@@ -518,6 +576,7 @@ describe('DeliveriesService', () => {
   it('rejects a second accept attempt with 409', async () => {
     const delivery = {
       id: deliveryId,
+      customerId,
       driverId,
       status: DeliveryStatus.ASSIGNED,
     };
@@ -577,9 +636,35 @@ describe('DeliveriesService', () => {
     },
   );
 
+  it.each(['accept', 'refuse'] as const)(
+    'propagates notification failure during %s for transaction rollback',
+    async (action) => {
+      deliveriesRepository.findOne.mockResolvedValue({
+        id: deliveryId,
+        customerId,
+        driverId,
+        status: DeliveryStatus.ASSIGNED,
+        assignedAt: new Date(),
+      });
+      notificationsService.createDeliveryNotificationWithManager.mockRejectedValue(
+        new Error('notification failure'),
+      );
+
+      const transition =
+        action === 'accept'
+          ? service.acceptByDriver(deliveryId, driverUserId)
+          : service.refuseByDriver(deliveryId, driverUserId);
+
+      await expect(transition).rejects.toThrow('notification failure');
+      expect(historyRepository.save).toHaveBeenCalledOnce();
+      expect(dataSource.transaction).toHaveBeenCalledOnce();
+    },
+  );
+
   it('transitions ACCEPTED to PICKED_UP with timestamp and history while keeping BUSY', async () => {
     const delivery = {
       id: deliveryId,
+      customerId,
       driverId,
       status: DeliveryStatus.ACCEPTED,
       pickedUpAt: null,
@@ -603,11 +688,20 @@ describe('DeliveriesService', () => {
       changedBy: driverUserId,
       note: null,
     });
+    expect(
+      notificationsService.createDeliveryNotificationWithManager,
+    ).toHaveBeenCalledWith(
+      manager,
+      customerId,
+      deliveryId,
+      NotificationType.DELIVERY_PICKED_UP,
+    );
   });
 
   it('transitions PICKED_UP to IN_TRANSIT with history while keeping BUSY', async () => {
     const delivery = {
       id: deliveryId,
+      customerId,
       driverId,
       status: DeliveryStatus.PICKED_UP,
     };
@@ -629,11 +723,20 @@ describe('DeliveriesService', () => {
       changedBy: driverUserId,
       note: null,
     });
+    expect(
+      notificationsService.createDeliveryNotificationWithManager,
+    ).toHaveBeenCalledWith(
+      manager,
+      customerId,
+      deliveryId,
+      NotificationType.DELIVERY_IN_TRANSIT,
+    );
   });
 
   it('transitions IN_TRANSIT to DELIVERED and releases the driver', async () => {
     const delivery = {
       id: deliveryId,
+      customerId,
       driverId,
       status: DeliveryStatus.IN_TRANSIT,
       deliveredAt: null,
@@ -657,6 +760,14 @@ describe('DeliveriesService', () => {
       changedBy: driverUserId,
       note: null,
     });
+    expect(
+      notificationsService.createDeliveryNotificationWithManager,
+    ).toHaveBeenCalledWith(
+      manager,
+      customerId,
+      deliveryId,
+      NotificationType.DELIVERY_DELIVERED,
+    );
   });
 
   it.each([
@@ -802,6 +913,40 @@ describe('DeliveriesService', () => {
             : service.deliverByDriver(deliveryId, driverUserId);
 
       await expect(transition).rejects.toThrow('history failure');
+      expect(dataSource.transaction).toHaveBeenCalledOnce();
+    },
+  );
+
+  it.each([
+    ['pick-up', DeliveryStatus.ACCEPTED],
+    ['start-transit', DeliveryStatus.PICKED_UP],
+    ['deliver', DeliveryStatus.IN_TRANSIT],
+  ] as const)(
+    'propagates notification failure during %s for transaction rollback',
+    async (action, status) => {
+      deliveriesRepository.findOne.mockResolvedValue({
+        id: deliveryId,
+        customerId,
+        driverId,
+        status,
+      });
+      driversService.findByUserIdInTransaction.mockResolvedValue({
+        id: driverId,
+        availability: DriverAvailability.BUSY,
+      });
+      notificationsService.createDeliveryNotificationWithManager.mockRejectedValue(
+        new Error('notification failure'),
+      );
+
+      const transition =
+        action === 'pick-up'
+          ? service.pickUpByDriver(deliveryId, driverUserId)
+          : action === 'start-transit'
+            ? service.startTransitByDriver(deliveryId, driverUserId)
+            : service.deliverByDriver(deliveryId, driverUserId);
+
+      await expect(transition).rejects.toThrow('notification failure');
+      expect(historyRepository.save).toHaveBeenCalledOnce();
       expect(dataSource.transaction).toHaveBeenCalledOnce();
     },
   );

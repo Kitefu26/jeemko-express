@@ -9,6 +9,7 @@ import { UsersModule } from './users/users.module.js';
 import { AuthModule } from './auth/auth.module.js';
 import { DeliveriesModule } from './deliveries/deliveries.module.js';
 import { DriversModule } from './drivers/drivers.module.js';
+import { NotificationsModule } from './notifications/notifications.module.js';
 import { PricingModule } from './pricing/pricing.module.js';
 import { ZonesModule } from './zones/zones.module.js';
 
@@ -50,6 +51,8 @@ import { ZonesModule } from './zones/zones.module.js';
     DeliveriesModule,
 
     DriversModule,
+
+    NotificationsModule,
 
     AdminModule,
   ],

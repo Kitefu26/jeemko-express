@@ -12,6 +12,8 @@ import {
   Driver,
   DriverAvailability,
 } from '../drivers/entities/driver.entity.js';
+import { NotificationType } from '../notifications/entities/notification.entity.js';
+import { NotificationsService } from '../notifications/notifications.service.js';
 import { PricingService } from '../pricing/pricing.service.js';
 import type { CreateDeliveryDto } from './dto/create-delivery.dto.js';
 import { DeliveryStatusHistory } from './entities/delivery-status-history.entity.js';
@@ -23,6 +25,7 @@ export class DeliveriesService {
     private readonly dataSource: DataSource,
     private readonly pricingService: PricingService,
     private readonly driversService: DriversService,
+    private readonly notificationsService: NotificationsService,
   ) {}
 
   async create(customerId: string, dto: CreateDeliveryDto): Promise<Delivery> {
@@ -156,6 +159,12 @@ export class DeliveriesService {
       });
 
       await historyRepository.save(history);
+      await this.notificationsService.createDeliveryNotificationWithManager(
+        manager,
+        driver.userId,
+        delivery.id,
+        NotificationType.DELIVERY_ASSIGNED,
+      );
 
       return savedDelivery;
     });
@@ -230,6 +239,12 @@ export class DeliveriesService {
         note: null,
       });
       await historyRepository.save(history);
+      await this.notificationsService.createDeliveryNotificationWithManager(
+        manager,
+        delivery.customerId,
+        delivery.id,
+        NotificationType.DELIVERY_ACCEPTED,
+      );
 
       return this.toDriverTransitionResult(savedDelivery);
     });
@@ -262,6 +277,12 @@ export class DeliveriesService {
         note: 'Delivery refused by assigned driver',
       });
       await historyRepository.save(history);
+      await this.notificationsService.createDeliveryNotificationWithManager(
+        manager,
+        delivery.customerId,
+        delivery.id,
+        NotificationType.DELIVERY_REFUSED,
+      );
 
       return this.toDriverTransitionResult(savedDelivery);
     });
@@ -358,9 +379,28 @@ export class DeliveriesService {
         note: null,
       });
       await historyRepository.save(history);
+      await this.notificationsService.createDeliveryNotificationWithManager(
+        manager,
+        delivery.customerId,
+        delivery.id,
+        this.notificationTypeForStatus(nextStatus),
+      );
 
       return this.toDriverTransitionResult(savedDelivery);
     });
+  }
+
+  private notificationTypeForStatus(status: DeliveryStatus): NotificationType {
+    switch (status) {
+      case DeliveryStatus.PICKED_UP:
+        return NotificationType.DELIVERY_PICKED_UP;
+      case DeliveryStatus.IN_TRANSIT:
+        return NotificationType.DELIVERY_IN_TRANSIT;
+      case DeliveryStatus.DELIVERED:
+        return NotificationType.DELIVERY_DELIVERED;
+      default:
+        throw new Error(`Aucun type de notification pour le statut ${status}`);
+    }
   }
 
   private assertDriverOwnsDelivery(
