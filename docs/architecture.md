@@ -250,6 +250,44 @@ Le GPS est strictement indépendant du tarif. `deliveries.price` reste le snapsh
 
 Cette phase ne contient aucune diffusion temps réel. Une phase future introduira Redis et WebSocket pour distribuer la position courante aux clients, avec éventuellement un historique PostgreSQL échantillonné.
 
+### TrackingModule — Phase 2 temps réel
+
+Flux de publication :
+
+```text
+DRIVER — POST /tracking/location
+  → validation métier
+  → PostgreSQL / driver_locations
+  → Redis / dernière position temporaire
+  → Socket.IO / room delivery:{deliveryId}
+  → CLIENT
+```
+
+Redis :
+
+- Redis conserve uniquement la dernière position temps réel d'une livraison active
+- Convention de clé : `tracking:delivery:{deliveryId}:latest`
+- Le TTL est configuré par `TRACKING_REDIS_TTL_SECONDS`, avec une valeur par défaut de 300 secondes
+- La connexion est configurée par `REDIS_URL` ; aucune adresse Redis n'est codée en dur dans les services métier
+- PostgreSQL reste la persistance durable et conserve l'historique des positions
+- Une absence, une expiration ou une valeur Redis invalide déclenche un fallback vers la dernière position PostgreSQL
+- Une panne Redis après l'écriture PostgreSQL est journalisée mais n'annule jamais la position persistée
+
+WebSocket / Socket.IO :
+
+- Le socket fournit l'access token avec `handshake.auth.token`
+- Le token est vérifié avec le même contrat JWT d'accès que l'API HTTP
+- Un socket non authentifié ou muni d'un token invalide ou expiré est refusé avant la connexion
+- `tracking:join` permet uniquement à un CLIENT de rejoindre la room de sa propre livraison active
+- L'ACK de `tracking:join` contient la dernière position Redis, ou le fallback PostgreSQL, ou `location: null`
+- `tracking:leave` quitte la room `delivery:{deliveryId}`
+- `tracking:location` diffuse une position uniquement dans la room de la livraison concernée
+- `tracking:ended` est émis après le passage réussi à `DELIVERED`
+
+Lors de `DELIVERED`, la transaction PostgreSQL et la notification métier sont terminées avant la suppression best effort de la clé Redis et l'émission de `tracking:ended`. Une indisponibilité Redis ne peut donc pas annuler la livraison.
+
+Le driver continue de publier exclusivement par l'endpoint HTTP contrôlé `POST /tracking/location`. WebSocket ne permet aucune publication GPS, transition de statut, modification de disponibilité ou action métier. Le tracking temps réel ne modifie jamais `deliveries.price` et ne crée aucune notification PostgreSQL par position.
+
 ### État d'avancement
 
 Implémentés :
@@ -267,7 +305,8 @@ Implémentés :
 - Cycle opérationnel DRIVER jusqu'à `DELIVERED`
 - `NotificationsModule` — Phase 1
 - `TrackingModule` — Phase 1
+- `TrackingModule` — Phase 2 Redis + WebSocket
 
 Prochaine étape :
 
-- À définir ; Redis, WebSocket et notifications push ne sont pas encore implémentés
+- À définir ; notifications push et applications frontend temps réel ne sont pas encore implémentées
