@@ -84,3 +84,7 @@ Les écrans Client et Livreur ciblent 390 × 844 px et occupent toute la largeur
 ## Éléments volontairement exclus
 
 Wave, Orange Money, carte bancaire, paiement à la livraison, notation par étoiles, Google Maps et toute connexion API ont été retirés. Ils figurent dans la référence visuelle mais ne sont pas supportés par le MVP backend actuel.
+
+## Captures de contrôle
+
+Les rendus Client, Livreur, Admin et Showcase conservés pour la revue visuelle sont indexés dans `docs/design/screenshots/README.md`.
