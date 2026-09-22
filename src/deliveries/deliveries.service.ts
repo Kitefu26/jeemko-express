@@ -15,6 +15,8 @@ import {
 import { NotificationType } from '../notifications/entities/notification.entity.js';
 import { NotificationsService } from '../notifications/notifications.service.js';
 import { PricingService } from '../pricing/pricing.service.js';
+import { TrackingGateway } from '../tracking/tracking.gateway.js';
+import { TrackingService } from '../tracking/tracking.service.js';
 import type { CreateDeliveryDto } from './dto/create-delivery.dto.js';
 import { DeliveryStatusHistory } from './entities/delivery-status-history.entity.js';
 import { Delivery, DeliveryStatus } from './entities/delivery.entity.js';
@@ -26,6 +28,8 @@ export class DeliveriesService {
     private readonly pricingService: PricingService,
     private readonly driversService: DriversService,
     private readonly notificationsService: NotificationsService,
+    private readonly trackingService: TrackingService,
+    private readonly trackingGateway: TrackingGateway,
   ) {}
 
   async create(customerId: string, dto: CreateDeliveryDto): Promise<Delivery> {
@@ -306,13 +310,18 @@ export class DeliveriesService {
     );
   }
 
-  deliverByDriver(deliveryId: string, driverUserId: string) {
-    return this.progressByDriver(
+  async deliverByDriver(deliveryId: string, driverUserId: string) {
+    const result = await this.progressByDriver(
       deliveryId,
       driverUserId,
       DeliveryStatus.IN_TRANSIT,
       DeliveryStatus.DELIVERED,
     );
+
+    await this.trackingService.deleteLatestLocationBestEffort(deliveryId);
+    this.trackingGateway.broadcastEnded(deliveryId);
+
+    return result;
   }
 
   private async progressByDriver(

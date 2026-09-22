@@ -10,6 +10,7 @@ import {
 import { DriverAvailability } from '../drivers/entities/driver.entity.js';
 import { DriversService } from '../drivers/drivers.service.js';
 import { DriverLocation } from './entities/driver-location.entity.js';
+import { TrackingRedisService } from './tracking-redis.service.js';
 import { TrackingService } from './tracking.service.js';
 
 describe('TrackingService', () => {
@@ -31,6 +32,11 @@ describe('TrackingService', () => {
   };
   const driversService = {
     findByUserId: vi.fn(),
+  };
+  const trackingRedisService = {
+    setLatestLocation: vi.fn(),
+    getLatestLocation: vi.fn(),
+    deleteLatestLocation: vi.fn(),
   };
 
   const driver = {
@@ -75,6 +81,7 @@ describe('TrackingService', () => {
           useValue: deliveriesRepository,
         },
         { provide: DriversService, useValue: driversService },
+        { provide: TrackingRedisService, useValue: trackingRedisService },
       ],
     }).compile();
 
@@ -84,6 +91,9 @@ describe('TrackingService', () => {
     locationsRepository.create.mockImplementation((value) => value);
     locationsRepository.save.mockResolvedValue({ ...savedLocation });
     locationsRepository.findOne.mockResolvedValue({ ...savedLocation });
+    trackingRedisService.setLatestLocation.mockResolvedValue(undefined);
+    trackingRedisService.getLatestLocation.mockResolvedValue(null);
+    trackingRedisService.deleteLatestLocation.mockResolvedValue(undefined);
   });
 
   it('records valid coordinates for a BUSY driver active delivery', async () => {
@@ -93,9 +103,10 @@ describe('TrackingService', () => {
         longitude: -17.4677,
       }),
     ).resolves.toEqual({
+      deliveryId,
       latitude: 14.7167,
       longitude: -17.4677,
-      recordedAt,
+      recordedAt: recordedAt.toISOString(),
     });
 
     expect(deliveriesRepository.findOne).toHaveBeenCalledWith({
@@ -114,6 +125,13 @@ describe('TrackingService', () => {
       deliveryId,
       latitude: '14.7167',
       longitude: '-17.4677',
+    });
+    expect(trackingRedisService.setLatestLocation).toHaveBeenCalledWith({
+      deliveryId,
+      driverId,
+      latitude: 14.7167,
+      longitude: -17.4677,
+      recordedAt: recordedAt.toISOString(),
     });
     expect(activeDelivery.price).toBe('2000.00');
     expect(activeDelivery.status).toBe(DeliveryStatus.ACCEPTED);
@@ -190,6 +208,64 @@ describe('TrackingService', () => {
     expect(deliveriesRepository.findOne).toHaveBeenCalledWith({
       where: { id: deliveryId, customerId },
     });
+  });
+
+  it('uses Redis before PostgreSQL when a realtime position exists', async () => {
+    trackingRedisService.getLatestLocation.mockResolvedValue({
+      deliveryId,
+      driverId,
+      latitude: 14.72,
+      longitude: -17.46,
+      recordedAt: '2026-09-22T10:01:00.000Z',
+    });
+
+    const result = await service.getDeliveryTracking(deliveryId, customerId);
+
+    expect(result.location).toEqual({
+      latitude: 14.72,
+      longitude: -17.46,
+      recordedAt: '2026-09-22T10:01:00.000Z',
+    });
+    expect(locationsRepository.findOne).not.toHaveBeenCalled();
+  });
+
+  it('falls back to PostgreSQL when Redis is unavailable', async () => {
+    trackingRedisService.getLatestLocation.mockRejectedValue(
+      new Error('redis unavailable'),
+    );
+
+    const result = await service.getDeliveryTracking(deliveryId, customerId);
+
+    expect(result.location).toEqual({
+      latitude: 14.7167,
+      longitude: -17.4677,
+      recordedAt,
+    });
+  });
+
+  it('keeps the PostgreSQL write when Redis update fails', async () => {
+    trackingRedisService.setLatestLocation.mockRejectedValue(
+      new Error('redis unavailable'),
+    );
+
+    await expect(
+      service.recordLocation(userId, {
+        latitude: 14.7167,
+        longitude: -17.4677,
+      }),
+    ).resolves.toMatchObject({ deliveryId, latitude: 14.7167 });
+
+    expect(locationsRepository.save).toHaveBeenCalledOnce();
+  });
+
+  it('deletes the latest Redis position in best effort mode', async () => {
+    trackingRedisService.deleteLatestLocation.mockRejectedValue(
+      new Error('redis unavailable'),
+    );
+
+    await expect(
+      service.deleteLatestLocationBestEffort(deliveryId),
+    ).resolves.toBeUndefined();
   });
 
   it('returns location null before the first position', async () => {

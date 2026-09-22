@@ -10,6 +10,8 @@ import {
 } from '../drivers/entities/driver.entity.js';
 import { NotificationType } from '../notifications/entities/notification.entity.js';
 import { NotificationsService } from '../notifications/notifications.service.js';
+import { TrackingGateway } from '../tracking/tracking.gateway.js';
+import { TrackingService } from '../tracking/tracking.service.js';
 import type { CreateDeliveryDto } from './dto/create-delivery.dto.js';
 import { DeliveriesService } from './deliveries.service.js';
 import { DeliveryStatusHistory } from './entities/delivery-status-history.entity.js';
@@ -78,6 +80,12 @@ describe('DeliveriesService', () => {
   const notificationsService = {
     createDeliveryNotificationWithManager: vi.fn(),
   };
+  const trackingService = {
+    deleteLatestLocationBestEffort: vi.fn(),
+  };
+  const trackingGateway = {
+    broadcastEnded: vi.fn(),
+  };
 
   beforeEach(async () => {
     vi.clearAllMocks();
@@ -112,6 +120,7 @@ describe('DeliveriesService', () => {
     notificationsService.createDeliveryNotificationWithManager.mockResolvedValue(
       {},
     );
+    trackingService.deleteLatestLocationBestEffort.mockResolvedValue(undefined);
 
     const module: TestingModule = await Test.createTestingModule({
       providers: [
@@ -132,6 +141,8 @@ describe('DeliveriesService', () => {
           provide: NotificationsService,
           useValue: notificationsService,
         },
+        { provide: TrackingService, useValue: trackingService },
+        { provide: TrackingGateway, useValue: trackingGateway },
       ],
     }).compile();
 
@@ -768,6 +779,10 @@ describe('DeliveriesService', () => {
       deliveryId,
       NotificationType.DELIVERY_DELIVERED,
     );
+    expect(trackingService.deleteLatestLocationBestEffort).toHaveBeenCalledWith(
+      deliveryId,
+    );
+    expect(trackingGateway.broadcastEnded).toHaveBeenCalledWith(deliveryId);
   });
 
   it.each([

@@ -15,6 +15,7 @@ import { DriverGuard } from '../drivers/guards/driver.guard.js';
 import { UserRole } from '../users/entities/user.entity.js';
 import { DeliveryTrackingController } from './delivery-tracking.controller.js';
 import { TrackingController } from './tracking.controller.js';
+import { TrackingGateway } from './tracking.gateway.js';
 import { TrackingService } from './tracking.service.js';
 
 describe('Tracking controllers', () => {
@@ -26,6 +27,9 @@ describe('Tracking controllers', () => {
     recordLocation: vi.fn(),
     getDeliveryTracking: vi.fn(),
   };
+  const trackingGateway = {
+    broadcastLocation: vi.fn(),
+  };
 
   beforeEach(async () => {
     vi.clearAllMocks();
@@ -36,6 +40,7 @@ describe('Tracking controllers', () => {
         DriverGuard,
         ClientGuard,
         { provide: TrackingService, useValue: trackingService },
+        { provide: TrackingGateway, useValue: trackingGateway },
       ],
     })
       .overrideGuard(JwtAuthGuard)
@@ -78,6 +83,7 @@ describe('Tracking controllers', () => {
     await app.init();
 
     trackingService.recordLocation.mockResolvedValue({
+      deliveryId,
       latitude: 14.7167,
       longitude: -17.4677,
       recordedAt: '2026-09-22T10:00:00.000Z',
@@ -104,6 +110,12 @@ describe('Tracking controllers', () => {
     expect(trackingService.recordLocation).toHaveBeenCalledWith(userId, {
       latitude: 14.7167,
       longitude: -17.4677,
+    });
+    expect(trackingGateway.broadcastLocation).toHaveBeenCalledWith({
+      deliveryId,
+      latitude: 14.7167,
+      longitude: -17.4677,
+      recordedAt: '2026-09-22T10:00:00.000Z',
     });
   });
 

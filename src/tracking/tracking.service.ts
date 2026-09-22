@@ -1,6 +1,7 @@
 import {
   ConflictException,
   Injectable,
+  Logger,
   NotFoundException,
 } from '@nestjs/common';
 import { InjectRepository } from '@nestjs/typeorm';
@@ -14,6 +15,11 @@ import { DriverAvailability } from '../drivers/entities/driver.entity.js';
 import { DriversService } from '../drivers/drivers.service.js';
 import type { UpdateDriverLocationDto } from './dto/update-driver-location.dto.js';
 import { DriverLocation } from './entities/driver-location.entity.js';
+import type {
+  PublicTrackingLocation,
+  RealtimeTrackingLocation,
+} from './interfaces/realtime-tracking-location.interface.js';
+import { TrackingRedisService } from './tracking-redis.service.js';
 
 const TRACKABLE_DELIVERY_STATUSES = [
   DeliveryStatus.ACCEPTED,
@@ -23,12 +29,15 @@ const TRACKABLE_DELIVERY_STATUSES = [
 
 @Injectable()
 export class TrackingService {
+  private readonly logger = new Logger(TrackingService.name);
+
   constructor(
     @InjectRepository(DriverLocation)
     private readonly locationsRepository: Repository<DriverLocation>,
     @InjectRepository(Delivery)
     private readonly deliveriesRepository: Repository<Delivery>,
     private readonly driversService: DriversService,
+    private readonly trackingRedisService: TrackingRedisService,
   ) {}
 
   async recordLocation(userId: string, dto: UpdateDriverLocationDto) {
@@ -62,7 +71,20 @@ export class TrackingService {
     });
     const savedLocation = await this.locationsRepository.save(location);
 
-    return this.toLocationResponse(savedLocation);
+    const realtimeLocation: RealtimeTrackingLocation = {
+      deliveryId: delivery.id,
+      driverId: driver.id,
+      ...this.toLocationResponse(savedLocation),
+      recordedAt: savedLocation.recordedAt.toISOString(),
+    };
+
+    try {
+      await this.trackingRedisService.setLatestLocation(realtimeLocation);
+    } catch (error) {
+      this.logRedisFailure('écriture', delivery.id, error);
+    }
+
+    return this.toPublicRealtimeLocation(realtimeLocation);
   }
 
   findLatestByDriverId(
@@ -99,17 +121,38 @@ export class TrackingService {
       );
     }
 
-    const location = await this.findLatestByDriverId(
-      delivery.driverId,
-      delivery.id,
-    );
+    let realtimeLocation: RealtimeTrackingLocation | null = null;
+
+    try {
+      realtimeLocation = await this.trackingRedisService.getLatestLocation(
+        delivery.id,
+      );
+    } catch (error) {
+      this.logRedisFailure('lecture', delivery.id, error);
+    }
+
+    const persistedLocation = realtimeLocation
+      ? null
+      : await this.findLatestByDriverId(delivery.driverId, delivery.id);
 
     return {
       deliveryId: delivery.id,
       trackingNumber: delivery.trackingNumber,
       status: delivery.status,
-      location: location ? this.toLocationResponse(location) : null,
+      location: realtimeLocation
+        ? this.toLocationResponseFromRedis(realtimeLocation)
+        : persistedLocation
+          ? this.toLocationResponse(persistedLocation)
+          : null,
     };
+  }
+
+  async deleteLatestLocationBestEffort(deliveryId: string): Promise<void> {
+    try {
+      await this.trackingRedisService.deleteLatestLocation(deliveryId);
+    } catch (error) {
+      this.logRedisFailure('suppression', deliveryId, error);
+    }
   }
 
   private isTrackableStatus(status: DeliveryStatus): boolean {
@@ -124,5 +167,35 @@ export class TrackingService {
       longitude: Number(location.longitude),
       recordedAt: location.recordedAt,
     };
+  }
+
+  private toLocationResponseFromRedis(location: RealtimeTrackingLocation) {
+    return {
+      latitude: location.latitude,
+      longitude: location.longitude,
+      recordedAt: location.recordedAt,
+    };
+  }
+
+  private toPublicRealtimeLocation(
+    location: RealtimeTrackingLocation,
+  ): PublicTrackingLocation {
+    return {
+      deliveryId: location.deliveryId,
+      latitude: location.latitude,
+      longitude: location.longitude,
+      recordedAt: location.recordedAt,
+    };
+  }
+
+  private logRedisFailure(
+    operation: string,
+    deliveryId: string,
+    error: unknown,
+  ): void {
+    this.logger.error(
+      `Échec Redis (${operation}) pour la livraison ${deliveryId} ; fallback PostgreSQL actif`,
+      error instanceof Error ? error.stack : undefined,
+    );
   }
 }

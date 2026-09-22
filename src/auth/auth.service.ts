@@ -15,6 +15,11 @@ import { RefreshToken } from './entities/refresh-token.entity.js';
 import { UsersService } from '../users/users.service.js';
 import { RegisterDto } from './dto/register.dto.js';
 import { LoginDto } from './dto/login.dto.js';
+import {
+  type AccessTokenPayload,
+  toAuthenticatedUser,
+} from './access-token-payload.js';
+import type { AuthenticatedUser } from './interfaces/authenticated-request.interface.js';
 
 @Injectable()
 export class AuthService {
@@ -26,6 +31,25 @@ export class AuthService {
     @InjectRepository(RefreshToken)
     private readonly refreshTokensRepository: Repository<RefreshToken>,
   ) {}
+
+  async verifyAccessToken(token: string): Promise<AuthenticatedUser> {
+    if (!token) {
+      throw new UnauthorizedException('Access token invalide ou expiré');
+    }
+
+    try {
+      const payload = await this.jwtService.verifyAsync<AccessTokenPayload>(
+        token,
+        {
+          secret: this.configService.getOrThrow<string>('JWT_ACCESS_SECRET'),
+        },
+      );
+
+      return toAuthenticatedUser(payload);
+    } catch {
+      throw new UnauthorizedException('Access token invalide ou expiré');
+    }
+  }
 
   async register(dto: RegisterDto) {
     const existingPhone = await this.usersService.findByPhone(dto.phone);
