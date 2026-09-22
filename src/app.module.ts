@@ -11,6 +11,7 @@ import { DeliveriesModule } from './deliveries/deliveries.module.js';
 import { DriversModule } from './drivers/drivers.module.js';
 import { NotificationsModule } from './notifications/notifications.module.js';
 import { PricingModule } from './pricing/pricing.module.js';
+import { TrackingModule } from './tracking/tracking.module.js';
 import { ZonesModule } from './zones/zones.module.js';
 
 @Module({
@@ -53,6 +54,8 @@ import { ZonesModule } from './zones/zones.module.js';
     DriversModule,
 
     NotificationsModule,
+
+    TrackingModule,
 
     AdminModule,
   ],

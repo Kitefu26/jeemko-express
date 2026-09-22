@@ -22,6 +22,6 @@ import { ClientGuard } from './guards/client.guard.js';
   ],
   controllers: [DeliveriesController, DriverDeliveriesController],
   providers: [DeliveriesService, ClientGuard],
-  exports: [DeliveriesService],
+  exports: [DeliveriesService, ClientGuard],
 })
 export class DeliveriesModule {}
