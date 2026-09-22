@@ -1,13 +1,13 @@
 import { useState } from 'react';
 import { Bell, Bike, Box, ChevronRight, LogOut, MapPin, Navigation, Phone, ShieldCheck } from 'lucide-react';
 import { Link, useNavigate } from 'react-router-dom';
-import { AppHeader, AvailabilityBadge, Avatar, DeliveryCard, DriverCard, LocationField, MapMock, MobileShell, NotificationCard, PrimaryButton, SecondaryButton, StatusBadge, SuccessVisual, TextInput } from './components';
+import { AppHeader, AvailabilityBadge, Avatar, DeliveryCard, DeliveryMark, DriverCard, LocationField, MapMock, MobileShell, NotificationCard, PrimaryButton, SecondaryButton, StatusBadge, SuccessVisual, TextInput } from './components';
 import { deliveries, drivers } from './data';
 import type { DeliveryStatus, DriverAvailability } from './types';
 
 export function DriverLoginScreen() {
   const navigate = useNavigate();
-  return <MobileShell noNav><div className="driver-login"><div className="driver-login__hero"><span><Bike size={70} /></span><small>Espace livreur</small><h1>Prêt à prendre la route ?</h1><p>Retrouvez vos courses et accompagnez chaque colis jusqu’à destination.</p></div><div className="driver-login__form"><TextInput label="Téléphone" defaultValue="+221 77 321 45 67" /><TextInput label="Mot de passe" type="password" defaultValue="motdepasse" /><PrimaryButton onClick={() => navigate('/driver/courses')}>Se connecter</PrimaryButton><Link to="/client/welcome">Retour à l’espace client</Link></div></div></MobileShell>;
+  return <MobileShell noNav><div className="driver-login"><div className="driver-login__hero"><span><DeliveryMark size="large" /></span><small>Espace livreur</small><h1>Prêt à prendre la route ?</h1><p>Retrouvez vos courses et accompagnez chaque colis jusqu’à destination.</p></div><div className="driver-login__form"><TextInput label="Téléphone" defaultValue="+221 77 321 45 67" /><TextInput label="Mot de passe" type="password" defaultValue="motdepasse" /><PrimaryButton onClick={() => navigate('/driver/courses')}>Se connecter</PrimaryButton><Link to="/client/welcome">Retour à l’espace client</Link></div></div></MobileShell>;
 }
 
 export function DriverCoursesScreen() {
@@ -29,7 +29,7 @@ export function DriverActiveDeliveryScreen() {
     else if (status === 'PICKED_UP') setStatus('IN_TRANSIT');
     else navigate('/driver/delivered');
   };
-  return <MobileShell noNav className="driver-active-stage"><div className="tracking-header driver-map-header"><Link to="/driver/courses">←</Link><span><strong>Course active</strong><small>JEX-20260922-A7K9M2</small></span><StatusBadge status={status} /></div><MapMock /><section className="driver-route-panel"><div className="driver-route-panel__handle" /><div className="next-stop"><span><MapPin /></span><div><small>{status === 'ACCEPTED' ? 'Point de retrait' : 'Destination'}</small><h2>{status === 'ACCEPTED' ? 'Sacré-Cœur' : 'Almadies'}</h2><p>{status === 'ACCEPTED' ? 'Rue SC-93, près de la pharmacie' : 'Route des Almadies, immeuble Horizon'}</p></div><span className="eta">12<br /><small>min</small></span></div><div className="client-strip"><Avatar initials="AD" /><span><small>Contact</small><strong>{status === 'ACCEPTED' ? 'Awa Diallo' : 'Fatou Ndiaye'}</strong></span><button aria-label="Appeler"><Phone /></button><button aria-label="Itinéraire"><Navigation /></button></div><PrimaryButton onClick={next}>{action} <ChevronRight /></PrimaryButton><p className="gps-note"><span className="pulse" /> Position GPS simulée · mise à jour maintenant</p></section></MobileShell>;
+  return <MobileShell noNav className="driver-active-stage"><div className="tracking-header driver-map-header"><Link to="/driver/courses">←</Link><span><strong>Course active</strong><small>JEX-20260922-A7K9M2</small></span><StatusBadge status={status} /></div><MapMock /><section className="driver-route-panel"><div className="driver-route-panel__handle" /><div className="next-stop"><span><MapPin /></span><div><small>{status === 'ACCEPTED' ? 'Point de retrait' : 'Destination'}</small><h2>{status === 'ACCEPTED' ? 'Sacré-Cœur' : 'Almadies'}</h2><p>{status === 'ACCEPTED' ? 'Rue SC-93, près de la pharmacie' : 'Route des Almadies, immeuble Horizon'}</p></div>{/* MOCKUP ONLY: visual ETA, not provided by the backend. */}<span className="eta" title="ETA fictif de la maquette">12<br /><small>min</small></span></div><div className="client-strip"><Avatar initials="AD" /><span><small>Contact</small><strong>{status === 'ACCEPTED' ? 'Awa Diallo' : 'Fatou Ndiaye'}</strong></span><button aria-label="Appeler"><Phone /></button><button aria-label="Itinéraire"><Navigation /></button></div><PrimaryButton onClick={next}>{action} <ChevronRight /></PrimaryButton><p className="gps-note"><span className="pulse" /> Position GPS simulée · mise à jour maintenant</p></section></MobileShell>;
 }
 
 export function DriverDeliveredScreen() {

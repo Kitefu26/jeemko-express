@@ -1,22 +1,22 @@
 import { useState } from 'react';
-import { Bell, Bike, Box, CheckCircle2, ChevronRight, CircleUserRound, LockKeyhole, LogOut, Mail, MapPin, Package, Phone, Plus, Send, ShieldCheck, Sparkles, UserRound } from 'lucide-react';
+import { Bell, Box, CheckCircle2, ChevronRight, CircleUserRound, LockKeyhole, LogOut, Mail, MapPin, Package, Phone, Plus, ShieldCheck, Sparkles, UserRound } from 'lucide-react';
 import { Link, useNavigate, useParams } from 'react-router-dom';
-import { AppHeader, Avatar, DeliveryCard, EmptyState, IconButton, LocationField, MapMock, MobileShell, NotificationCard, PackageTypeCard, PriceCard, PrimaryButton, SecondaryButton, SectionTitle, StatusBadge, SuccessVisual, TextInput, Timeline } from './components';
+import { AppHeader, Avatar, DeliveryCard, DeliveryMark, EmptyState, IconButton, LocationField, Logo, MapMock, MobileShell, NotificationCard, PackageTypeCard, PriceCard, PrimaryButton, SecondaryButton, SectionTitle, StatusBadge, SuccessVisual, TextInput, Timeline } from './components';
 import { deliveries, localities, notifications } from './data';
 
 export function ClientSplashScreen() {
   const navigate = useNavigate();
   return <MobileShell noNav className="splash-stage"><section className="splash" onClick={() => navigate('/client/welcome')}>
-    <div className="splash__orb"><Send size={66} /><span><Package size={38} /></span></div>
-    <div className="splash__logo"><strong>Jeem’ko</strong><b>Express</b></div><p>Plus proche de vous !</p><small>Toucher pour continuer</small>
+    <div className="splash__orb"><DeliveryMark size="large" /></div>
+    <div className="splash__logo"><Logo tone="light" /></div><p>Plus proche de vous !</p><small>Toucher pour continuer</small>
   </section></MobileShell>;
 }
 
 export function ClientWelcomeScreen() {
   const navigate = useNavigate();
   return <MobileShell noNav className="welcome-stage"><section className="welcome">
-    <div className="welcome__art"><span className="sun" /><span className="building building--one" /><span className="building building--two" /><div className="courier"><Bike size={92} /><Box size={34} /></div></div>
-    <div className="welcome__content"><div className="wordmark"><Send /><span><strong>Jeem’ko</strong><small>Express</small></span></div><h1>Vos livraisons,<br /><em>en toute confiance.</em></h1><p>Envoyez vos colis partout à Dakar, simplement et sereinement.</p><PrimaryButton onClick={() => navigate('/client/register')}>Créer un compte</PrimaryButton><SecondaryButton onClick={() => navigate('/client/login')}>Se connecter</SecondaryButton><small>Rapide <b>•</b> Fiable <b>•</b> Partout à Dakar</small></div>
+    <div className="welcome__art"><span className="sun" /><span className="building building--one" /><span className="building building--two" /><div className="courier"><DeliveryMark size="large" /></div></div>
+    <div className="welcome__content"><Logo /><h1>Vos livraisons,<br /><em>en toute confiance.</em></h1><p>Envoyez vos colis partout à Dakar, simplement et sereinement.</p><PrimaryButton onClick={() => navigate('/client/register')}>Créer un compte</PrimaryButton><SecondaryButton onClick={() => navigate('/client/login')}>Se connecter</SecondaryButton><small>Rapide <b>•</b> Fiable <b>•</b> Partout à Dakar</small></div>
   </section></MobileShell>;
 }
 
@@ -27,12 +27,12 @@ export function ClientRegisterScreen() {
 
 export function ClientLoginScreen() {
   const navigate = useNavigate();
-  return <MobileShell noNav><div className="login-hero"><Link to="/client/welcome" aria-label="Retour">←</Link><div className="wordmark wordmark--light"><Send /><span><strong>Jeem’ko</strong><small>Express</small></span></div><h1>Heureux de vous revoir.</h1><p>Connectez-vous pour suivre vos livraisons.</p></div><div className="screen-content login-card"><TextInput label="Téléphone" type="tel" defaultValue="+221 77 234 56 78" /><TextInput label="Mot de passe" type="password" defaultValue="motdepasse" /><PrimaryButton onClick={() => navigate('/client/home')}>Se connecter</PrimaryButton><p>Pas encore de compte ? <Link to="/client/register">S’inscrire</Link></p></div></MobileShell>;
+  return <MobileShell noNav><div className="login-hero"><Link to="/client/welcome" aria-label="Retour">←</Link><Logo tone="light" /><h1>Heureux de vous revoir.</h1><p>Connectez-vous pour suivre vos livraisons.</p></div><div className="screen-content login-card"><TextInput label="Téléphone" type="tel" defaultValue="+221 77 234 56 78" /><TextInput label="Mot de passe" type="password" defaultValue="motdepasse" /><PrimaryButton onClick={() => navigate('/client/home')}>Se connecter</PrimaryButton><p>Pas encore de compte ? <Link to="/client/register">S’inscrire</Link></p></div></MobileShell>;
 }
 
 export function ClientHomeScreen() {
   const navigate = useNavigate();
-  return <MobileShell role="client"><header className="home-header"><div><small>Bonjour,</small><h1>Awa 👋🏾</h1></div><IconButton label="Notifications" onClick={() => navigate('/client/notifications')}><Bell /><i className="button-badge">2</i></IconButton></header><div className="screen-content home-content"><section className="client-hero"><span className="client-hero__shape" /><small>Livraison urbaine</small><h2>Besoin d’envoyer<br />un colis ?</h2><p>Un livreur fiable, au plus près de vous.</p><PrimaryButton onClick={() => navigate('/client/new-delivery')}><Plus size={18} /> Nouvelle livraison</PrimaryButton><div className="hero-bike"><Bike size={82} /><Box size={32} /></div></section><SectionTitle eyebrow="En direct" title="Livraison active" action={<Link to="/client/tracking">Suivre</Link>} /><DeliveryCard delivery={deliveries[0]} href="/client/tracking" /><SectionTitle title="Vos dernières livraisons" action={<Link to="/client/deliveries">Voir tout</Link>} />{deliveries.slice(1, 3).map(d => <DeliveryCard delivery={d} key={d.id} />)}<details className="empty-preview"><summary>Voir l’état vide</summary><EmptyState title="Aucune livraison" message="Votre première livraison apparaîtra ici." /></details></div></MobileShell>;
+  return <MobileShell role="client"><header className="home-header"><div><small>Bonjour,</small><h1>Awa 👋🏾</h1></div><IconButton label="Notifications" onClick={() => navigate('/client/notifications')}><Bell /><i className="button-badge">2</i></IconButton></header><div className="screen-content home-content"><section className="client-hero"><span className="client-hero__shape" /><small>Livraison urbaine</small><h2>Besoin d’envoyer<br />un colis ?</h2><p>Un livreur fiable, au plus près de vous.</p><PrimaryButton onClick={() => navigate('/client/new-delivery')}><Plus size={18} /> Nouvelle livraison</PrimaryButton><DeliveryMark size="large" className="hero-bike" /></section><SectionTitle eyebrow="En direct" title="Livraison active" action={<Link to="/client/tracking">Suivre</Link>} /><DeliveryCard delivery={deliveries[0]} href="/client/tracking" /><SectionTitle title="Vos dernières livraisons" action={<Link to="/client/deliveries">Voir tout</Link>} />{deliveries.slice(1, 3).map(d => <DeliveryCard delivery={d} key={d.id} />)}<details className="empty-preview"><summary>Voir l’état vide</summary><EmptyState title="Aucune livraison" message="Votre première livraison apparaîtra ici." /></details></div></MobileShell>;
 }
 
 export function NewDeliveryScreen() {
@@ -69,7 +69,7 @@ export function ClientDeliveryDetailScreen() {
 }
 
 export function ClientTrackingScreen() {
-  return <MobileShell noNav className="tracking-stage"><div className="tracking-header"><Link to="/client/deliveries/1">←</Link><span><strong>Suivi en temps réel</strong><small>JEX-20260922-A7K9M2</small></span><button>•••</button></div><MapMock /><section className="tracking-panel"><div className="tracking-panel__handle" /><div className="tracking-status"><span className="pulse" /><div><small>En cours de livraison</small><h2>Votre colis est en route</h2></div><span>12 min</span></div><Timeline status="IN_TRANSIT" compact /><div className="driver-mini"><Avatar initials="MF" /><span><small>Votre livreur</small><strong>Mamadou Fall</strong><em>Dernière mise à jour · maintenant</em></span><button aria-label="Appeler"><Phone /></button></div><Link className="button button--secondary" to="/client/delivered">Simuler la livraison</Link></section></MobileShell>;
+  return <MobileShell noNav className="tracking-stage"><div className="tracking-header"><Link to="/client/deliveries/1">←</Link><span><strong>Suivi en temps réel</strong><small>JEX-20260922-A7K9M2</small></span><button>•••</button></div><MapMock /><section className="tracking-panel"><div className="tracking-panel__handle" /><div className="tracking-status"><span className="pulse" /><div><small>En cours de livraison</small><h2>Votre colis est en route</h2></div>{/* MOCKUP ONLY: visual ETA, not provided by the backend. */}<span title="ETA fictif de la maquette">12 min</span></div><Timeline status="IN_TRANSIT" compact /><div className="driver-mini"><Avatar initials="MF" /><span><small>Votre livreur</small><strong>Mamadou Fall</strong><em>Dernière mise à jour · maintenant</em></span><button aria-label="Appeler"><Phone /></button></div>{/* MOCKUP ONLY: demonstration shortcut; do not port this action to Flutter. */}<Link className="button button--secondary mockup-action" to="/client/delivered">Simuler la livraison <small>Démo</small></Link></section></MobileShell>;
 }
 
 export function ClientDeliveredScreen() {

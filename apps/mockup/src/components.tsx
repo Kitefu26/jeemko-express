@@ -6,10 +6,15 @@ import type { Delivery, DeliveryStatus, Driver, DriverAvailability } from './typ
 
 const cx = (...classes: Array<string | false | undefined>) => classes.filter(Boolean).join(' ');
 
-export function Logo({ compact = false }: { compact?: boolean }) {
+export function DeliveryMark({ size = 'medium', className = '' }: { size?: 'small' | 'medium' | 'large'; className?: string }) {
+  const iconSize = size === 'small' ? 22 : size === 'large' ? 76 : 34;
+  return <i className={`delivery-mark delivery-mark--${size} ${className}`} aria-hidden="true"><Bike size={iconSize} strokeWidth={2.4} /><Box className="delivery-mark__parcel" /></i>;
+}
+
+export function Logo({ compact = false, tone = 'default' }: { compact?: boolean; tone?: 'default' | 'light' }) {
   return (
-    <div className={cx('logo', compact && 'logo--compact')} aria-label="Jeem'ko Express">
-      <span className="logo__mark"><Bike size={compact ? 22 : 31} strokeWidth={2.4} /></span>
+    <div className={cx('logo', compact && 'logo--compact', tone === 'light' && 'logo--light')} aria-label="Jeem'ko Express">
+      <DeliveryMark size={compact ? 'small' : 'medium'} />
       <span><strong>Jeem’ko</strong><small>Express</small></span>
     </div>
   );
@@ -113,6 +118,7 @@ export function PackageTypeCard({ label, size, selected = false, onClick }: { la
 }
 
 export function MapMock({ driver = true }: { driver?: boolean }) {
+  // MOCKUP ONLY: illustrative map; no Maps API, route calculation, live GPS, or real ETA.
   return <div className="map-mock" role="img" aria-label="Carte illustrée du trajet à Dakar">
     <span className="map-mock__water" /><i className="road road--one" /><i className="road road--two" /><i className="road road--three" />
     <svg viewBox="0 0 390 320" preserveAspectRatio="none" aria-hidden="true"><path d="M45 260 C80 215, 70 150, 135 165 S220 240, 263 170 S300 92, 350 70" /></svg>
@@ -123,7 +129,7 @@ export function MapMock({ driver = true }: { driver?: boolean }) {
 }
 
 export function SuccessVisual({ kind = 'package' }: { kind?: 'package' | 'driver' }) {
-  return <div className="success-visual"><span><Check /></span>{kind === 'driver' ? <Bike size={68} /> : <PackageCheck size={68} />}</div>;
+  return <div className="success-visual"><span><Check /></span>{kind === 'driver' ? <DeliveryMark size="large" /> : <PackageCheck size={68} />}</div>;
 }
 
 export function AdminShell({ children, active }: { children: ReactNode; active: 'dashboard' | 'deliveries' | 'drivers' | 'clients' }) {

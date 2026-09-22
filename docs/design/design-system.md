@@ -88,3 +88,14 @@ Wave, Orange Money, carte bancaire, paiement à la livraison, notation par étoi
 ## Captures de contrôle
 
 Les rendus Client, Livreur, Admin et Showcase conservés pour la revue visuelle sont indexés dans `docs/design/screenshots/README.md`.
+
+## Mockup-only elements
+
+Les éléments suivants servent uniquement à rendre les parcours visuels évaluables. Ils ne décrivent pas des fonctionnalités disponibles dans le backend et ne doivent pas être portés tels quels dans Flutter :
+
+- **Carte fictive** : `MapMock` est une illustration CSS/SVG locale, sans service Maps, sans clé API, sans position GPS réelle et sans calcul d'itinéraire.
+- **ETA fictif** : la valeur « 12 min » est une donnée visuelle fixe. Le backend ne fournit pas encore d'ETA temps réel fiable.
+- **Simulation de livraison** : le bouton « Simuler la livraison » est un raccourci de démonstration vers l'écran livré. Cette action ne doit pas exister dans l'application Flutter.
+- **Statistiques Admin fictives** : les volumes, répartitions et compteurs du dashboard sont des données mock et non des agrégats calculés par le backend.
+
+Lors de l'implémentation Flutter, la carte et les informations de trajet devront être remplacées par les intégrations mobiles retenues. Aucun ETA ne devra être présenté comme fiable tant qu'un service métier dédié ne le fournit pas.

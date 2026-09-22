@@ -13,6 +13,7 @@ function DeliveryTable({ full = false }: { full?: boolean }) {
 }
 
 export function AdminDashboard() {
+  // MOCKUP ONLY: illustrative operational statistics, not backend analytics.
   const stats = [
     { label: 'Livraisons', value: '124', note: '+12 cette semaine', Icon: PackageOpen, tone: 'brown' },
     { label: 'En cours', value: '18', note: '6 en transit', Icon: Clock3, tone: 'amber' },
