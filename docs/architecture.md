@@ -8,6 +8,14 @@
 - TypeORM
 - `synchronize: false`
 
+## Maquette UI/UX
+
+- Une maquette web statique et navigable est disponible dans `apps/mockup`.
+- Elle couvre les parcours Client et Livreur sur mobile ainsi que l'administration sur desktop.
+- Elle utilise uniquement des données fictives et ne se connecte ni au backend, ni à PostgreSQL, ni à Redis, ni au WebSocket.
+- Cette maquette sert à valider le design et les parcours avant l'implémentation Flutter ; elle n'est pas l'application mobile finale.
+- Le design system associé est documenté dans `docs/design/design-system.md`.
+
 ### Authentification
 
 - Authentification par numéro de téléphone + mot de passe

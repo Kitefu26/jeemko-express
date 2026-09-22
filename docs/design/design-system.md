@@ -1,0 +1,86 @@
+# Design system — Jeem'ko Express
+
+Cette documentation décrit la maquette web de revue située dans `apps/mockup`. Elle prépare l'implémentation Flutter future sans constituer l'application de production.
+
+## Direction visuelle
+
+La référence `reference-jeemko.png` combine une palette chocolat et crème, des cartes blanches, de grands arrondis et des illustrations de livraison urbaine. La maquette conserve cette chaleur locale tout en renforçant la grille, les espacements, le contraste et la cohérence entre les trois rôles.
+
+## Palette
+
+| Token | Valeur | Usage |
+| --- | --- | --- |
+| `primary` | `#713817` | CTA, identité, navigation active |
+| `primary-dark` | `#3B1D12` | Sidebar Admin, fonds forts |
+| `secondary` | `#E8C79F` | Accent caramel |
+| `background` | `#F8F3EC` | Fond crème |
+| `surface` | `#FFFFFF` | Cartes et formulaires |
+| `text` | `#251914` | Texte principal |
+| `muted` | `#756861` | Métadonnées |
+| `border` | `#E8DFD6` | Séparateurs et contours |
+| `success` | `#257A5A` | Livrée, disponible |
+| `warning` | `#A75D13` | En attente, affectée |
+| `error` | `#B53D3D` | Échec, annulée |
+| `info` | `#28719C` | Acceptée, récupérée, en transit |
+
+La couleur n'est jamais le seul indicateur : chaque badge associe un point, une couleur et un libellé.
+
+## Typographie
+
+La maquette utilise une pile système légalement disponible : `Segoe UI`, `Arial`, sans-serif. `Manrope` et `DM Sans` sont prévues en tête de pile lorsqu'elles sont installées localement. La hiérarchie comprend Display (43–65 px), H1 (23–28 px mobile), H2 (15–21 px), Body (12–16 px), Small (9–11 px) et Caption (8–9 px).
+
+## Espacement et rayons
+
+- grille de base : 4 px ;
+- espacements usuels : 8, 12, 16, 20, 24, 32 et 40 px ;
+- rayons : 12 px (`small`), 18 px (`medium`), 26 px (`large`), 36 px (`extra large`) ;
+- zone tactile minimale des actions structurantes : environ 44 × 44 px.
+
+## Composants
+
+- boutons `PrimaryButton`, `SecondaryButton`, `IconButton` ;
+- champs `TextInput`, `SelectInput`, `LocationField` ;
+- structures `AppHeader`, `BottomNavigation`, `AdminShell` ;
+- métier `DeliveryCard`, `PriceCard`, `DriverCard`, `PackageTypeCard`, `Timeline` ;
+- retours `StatusBadge`, `NotificationCard`, `EmptyState`, `LoadingState`, `Modal` ;
+- identité `Logo`, `Avatar`, `SuccessVisual`, `MapMock`.
+
+`MapMock` est une illustration CSS/SVG locale : aucune carte réelle, clé API ou position GPS n'est utilisée.
+
+## Statuts
+
+| Backend | Libellé français |
+| --- | --- |
+| `PENDING` | En attente |
+| `CONFIRMED` | Confirmée |
+| `ASSIGNED` | Livreur affecté |
+| `ACCEPTED` | Acceptée |
+| `PICKED_UP` | Colis récupéré |
+| `IN_TRANSIT` | En cours de livraison |
+| `DELIVERED` | Livrée |
+| `CANCELLED` | Annulée |
+| `FAILED` | Échec |
+
+Disponibilités Livreur : `OFFLINE` → Hors ligne, `AVAILABLE` → Disponible, `BUSY` → En livraison.
+
+## Navigation et écrans
+
+### Client
+
+Navigation basse : Accueil, Livraisons, Notifications, Profil. Le parcours de commande va de la sélection des localités à la confirmation, puis au suivi. Le tarif est présenté comme le résultat des zones de livraison et jamais comme un calcul par distance.
+
+### Livreur
+
+Navigation basse : Courses, Course active, Notifications, Profil. Une seule transition métier est proposée selon le statut : récupérer, démarrer la livraison ou marquer comme livré.
+
+### Admin
+
+Navigation latérale desktop : Tableau de bord, Livraisons, Livreurs, Clients. La maquette ne comporte aucun module Paiements ni statistique financière.
+
+## Responsive et accessibilité
+
+Les écrans Client et Livreur ciblent 390 × 844 px et occupent toute la largeur sous 700 px. L'Admin est desktop-first et conserve une largeur de travail minimale pour ses tables. Les formulaires ont des labels visibles, les contrôles ont un focus explicite, les contrastes sont renforcés et les icônes d'action possèdent un nom accessible.
+
+## Éléments volontairement exclus
+
+Wave, Orange Money, carte bancaire, paiement à la livraison, notation par étoiles, Google Maps et toute connexion API ont été retirés. Ils figurent dans la référence visuelle mais ne sont pas supportés par le MVP backend actuel.
