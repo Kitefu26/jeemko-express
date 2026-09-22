@@ -219,6 +219,37 @@ DELIVERED        → DELIVERY_DELIVERED  → CLIENT
 
 Cette phase ne contient aucun push mobile, Firebase/FCM, email, SMS ou WebSocket.
 
+### TrackingModule — Phase 1
+
+Endpoints protégés par JWT :
+
+- `POST /tracking/location` — rôle `DRIVER`
+- `GET /deliveries/:deliveryId/tracking` — rôle `CLIENT`
+
+Publication d'une position :
+
+- Le driver est déterminé exclusivement à partir de l'utilisateur authentifié et de `drivers.user_id`
+- Le profil driver doit exister et sa disponibilité doit être `BUSY`
+- Une livraison affectée au driver doit réellement être active avec le statut `ACCEPTED`, `PICKED_UP` ou `IN_TRANSIT`
+- Chaque appel valide crée une ligne dans `driver_locations` avec la livraison active correspondante
+- Les coordonnées sont validées côté backend : latitude entre `-90` et `90`, longitude entre `-180` et `180`
+- La publication ne modifie ni le statut de la livraison, ni la disponibilité du driver, ni l'historique des statuts
+- Aucune notification n'est créée pour une mise à jour GPS
+
+Consultation par le client :
+
+- Le client accède au tracking uniquement à travers une livraison qui lui appartient
+- Une livraison appartenant à un autre client est retournée comme introuvable
+- Le tracking est disponible uniquement pour les statuts `ACCEPTED`, `PICKED_UP` et `IN_TRANSIT`
+- La dernière position PostgreSQL liée au driver et à la livraison est retournée selon `recorded_at DESC`
+- Si aucune position n'a encore été publiée, la livraison est retournée avec `location: null`
+
+PostgreSQL conserve toutes les positions valides pendant cette phase afin de fournir une base persistante et un historique testable. Cette stratégie est temporaire : les mises à jour GPS haute fréquence ne devront pas toutes être écrites directement dans PostgreSQL.
+
+Le GPS est strictement indépendant du tarif. `deliveries.price` reste le snapshot obtenu à la création depuis les localités, les zones et `pricing_rules` ; aucune distance GPS ne le recalcule.
+
+Cette phase ne contient aucune diffusion temps réel. Une phase future introduira Redis et WebSocket pour distribuer la position courante aux clients, avec éventuellement un historique PostgreSQL échantillonné.
+
 ### État d'avancement
 
 Implémentés :
@@ -235,7 +266,8 @@ Implémentés :
 - Réponse DRIVER à une affectation
 - Cycle opérationnel DRIVER jusqu'à `DELIVERED`
 - `NotificationsModule` — Phase 1
+- `TrackingModule` — Phase 1
 
 Prochaine étape :
 
-- À définir ; GPS, WebSocket et notifications push ne sont pas encore implémentés
+- À définir ; Redis, WebSocket et notifications push ne sont pas encore implémentés
