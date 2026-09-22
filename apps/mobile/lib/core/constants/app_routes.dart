@@ -1,0 +1,19 @@
+abstract final class AppRoutes {
+  static const welcome = '/welcome';
+  static const login = '/login';
+  static const register = '/register';
+
+  static const clientHome = '/client/home';
+  static const clientDeliveries = '/client/deliveries';
+  static const clientNotifications = '/client/notifications';
+  static const clientProfile = '/client/profile';
+
+  static const driverCourses = '/driver/courses';
+  static const driverActive = '/driver/active';
+  static const driverNotifications = '/driver/notifications';
+  static const driverProfile = '/driver/profile';
+
+  // Development-only entry points: no session is persisted or simulated.
+  static const devClient = '/dev/client';
+  static const devDriver = '/dev/driver';
+}

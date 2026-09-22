@@ -1,0 +1,110 @@
+import 'package:flutter/material.dart';
+import 'package:flutter_riverpod/flutter_riverpod.dart';
+import 'package:flutter_test/flutter_test.dart';
+import 'package:go_router/go_router.dart';
+import 'package:jeemko_express/app/app.dart';
+import 'package:jeemko_express/app/router/app_router.dart';
+import 'package:jeemko_express/app/theme/app_colors.dart';
+import 'package:jeemko_express/core/constants/app_routes.dart';
+
+void main() {
+  Future<GoRouter> pumpApp(
+    WidgetTester tester, {
+    String initialLocation = AppRoutes.welcome,
+  }) async {
+    final router = createAppRouter(initialLocation: initialLocation);
+    addTearDown(router.dispose);
+    await tester.pumpWidget(ProviderScope(child: JeemkoApp(router: router)));
+    await tester.pumpAndSettle();
+    return router;
+  }
+
+  testWidgets('app démarre et affiche Welcome', (tester) async {
+    await pumpApp(tester);
+
+    expect(find.text('Vos livraisons,'), findsOneWidget);
+    expect(find.text('en toute confiance.'), findsOneWidget);
+    expect(find.text('Rapide  •  Fiable  •  Partout à Dakar'), findsOneWidget);
+  });
+
+  testWidgets('Welcome navigue vers Login', (tester) async {
+    await pumpApp(tester);
+
+    await tester.tap(find.text('Se connecter'));
+    await tester.pumpAndSettle();
+
+    expect(find.text('Heureux de vous revoir.'), findsOneWidget);
+    expect(find.text('Téléphone'), findsOneWidget);
+  });
+
+  testWidgets('Welcome navigue vers Register', (tester) async {
+    await pumpApp(tester);
+
+    await tester.tap(find.text('Créer un compte'));
+    await tester.pumpAndSettle();
+
+    expect(find.text('Bienvenue chez Jeem’ko'), findsOneWidget);
+    expect(find.text('Email (optionnel)'), findsOneWidget);
+  });
+
+  testWidgets('le thème applique les couleurs principales', (tester) async {
+    await pumpApp(tester);
+
+    final context = tester.element(find.text('Vos livraisons,'));
+    final theme = Theme.of(context);
+    expect(theme.colorScheme.primary, AppColors.primary);
+    expect(theme.scaffoldBackgroundColor, AppColors.background);
+  });
+
+  testWidgets('le shell Client possède quatre destinations', (tester) async {
+    await pumpApp(tester, initialLocation: AppRoutes.clientHome);
+
+    expect(find.byType(NavigationDestination), findsNWidgets(4));
+    expect(find.text('Accueil'), findsWidgets);
+    expect(find.text('Livraisons'), findsOneWidget);
+    expect(find.text('Notifications'), findsOneWidget);
+    expect(find.text('Profil'), findsOneWidget);
+  });
+
+  testWidgets('le shell Driver possède quatre destinations', (tester) async {
+    await pumpApp(tester, initialLocation: AppRoutes.driverCourses);
+
+    expect(find.byType(NavigationDestination), findsNWidgets(4));
+    expect(find.text('Courses'), findsWidgets);
+    expect(find.text('Course active'), findsOneWidget);
+    expect(find.text('Notifications'), findsOneWidget);
+    expect(find.text('Profil'), findsOneWidget);
+  });
+
+  testWidgets('les routes dev ouvrent les shells sans session', (tester) async {
+    final router = await pumpApp(tester, initialLocation: AppRoutes.devDriver);
+
+    expect(router.state.uri.path, AppRoutes.driverCourses);
+    expect(find.byType(NavigationDestination), findsNWidgets(4));
+  });
+
+  testWidgets('les écrans structurants se rendent à 390 × 844', (tester) async {
+    tester.view.physicalSize = const Size(390, 844);
+    tester.view.devicePixelRatio = 1;
+    addTearDown(tester.view.resetPhysicalSize);
+    addTearDown(tester.view.resetDevicePixelRatio);
+
+    for (final route in [
+      AppRoutes.welcome,
+      AppRoutes.login,
+      AppRoutes.register,
+      AppRoutes.clientHome,
+      AppRoutes.driverCourses,
+    ]) {
+      final router = createAppRouter(initialLocation: route);
+      await tester.pumpWidget(ProviderScope(child: JeemkoApp(router: router)));
+      await tester.pumpAndSettle();
+      expect(
+        tester.takeException(),
+        isNull,
+        reason: 'Échec de rendu sur $route',
+      );
+      router.dispose();
+    }
+  });
+}

@@ -16,6 +16,20 @@
 - Cette maquette sert à valider le design et les parcours avant l'implémentation Flutter ; elle n'est pas l'application mobile finale.
 - Le design system associé est documenté dans `docs/design/design-system.md`.
 
+## Application mobile Flutter — Fondation Phase 1
+
+- Le projet Flutter commun aux rôles `CLIENT` et `DRIVER` est situé dans `apps/mobile` ; le rôle `ADMIN` reste destiné à `apps/admin`.
+- L'architecture est organisée par fonctionnalité, avec des fondations partagées dans `lib/app` et `lib/core`.
+- `flutter_riverpod` est l'unique solution de gestion d'état et `go_router` centralise la navigation.
+- Le design system Flutter traduit les couleurs, la typographie, les espacements, les rayons et les composants de base validés dans `docs/design/design-system.md`.
+- `Dio` fournit un client HTTP centralisé. `API_BASE_URL` est fourni par `--dart-define` et utilise `http://10.0.2.2:3000` comme valeur de développement pour l'émulateur Android.
+- Les futurs access et refresh tokens seront stockés avec `flutter_secure_storage` derrière une abstraction testable ; aucune session réelle n'est encore créée.
+- Welcome est implémenté conformément à la maquette. Login et Register sont uniquement visuels dans cette phase.
+- Les shells Client et Livreur exposent chacun quatre destinations avec des contenus structurants temporaires.
+- Les routes `/dev/client` et `/dev/driver` permettent d'inspecter les shells sans simuler ni persister une authentification.
+- Aucune intégration Auth API, Deliveries, Notifications, GPS, Socket.IO, Maps ou push mobile n'est active dans cette phase.
+- Les éléments exclusivement visuels de la maquette — carte fictive, ETA fictif, simulation de livraison et statistiques Admin — ne sont pas portés comme fonctionnalités mobiles.
+
 ### Authentification
 
 - Authentification par numéro de téléphone + mot de passe
