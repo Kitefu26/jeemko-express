@@ -1,16 +1,44 @@
+import 'package:flutter/foundation.dart';
 import 'package:flutter/material.dart';
+import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:go_router/go_router.dart';
 
 import '../../core/constants/app_routes.dart';
+import '../../features/auth/domain/auth_state.dart';
+import '../../features/auth/domain/app_user.dart';
+import '../../features/auth/presentation/admin_unsupported_screen.dart';
+import '../../features/auth/presentation/controllers/auth_controller.dart';
 import '../../features/auth/presentation/login_screen.dart';
 import '../../features/auth/presentation/register_screen.dart';
+import '../../features/auth/presentation/session_splash_screen.dart';
 import '../../features/auth/presentation/welcome_screen.dart';
 import '../../features/client/presentation/client_shell.dart';
 import '../../features/driver/presentation/driver_shell.dart';
 
-GoRouter createAppRouter({String initialLocation = AppRoutes.welcome}) {
+final appRouterProvider = Provider<GoRouter>((ref) {
+  final refresh = _RouterRefreshNotifier();
+  ref.listen(authControllerProvider, (_, _) => refresh.notify());
+  ref.onDispose(refresh.dispose);
+  final router = createAppRouter(
+    readAuthState: () => ref.read(authControllerProvider),
+    refreshListenable: refresh,
+  );
+  ref.onDispose(router.dispose);
+  return router;
+});
+
+GoRouter createAppRouter({
+  String initialLocation = AppRoutes.welcome,
+  AuthState Function()? readAuthState,
+  Listenable? refreshListenable,
+}) {
   return GoRouter(
     initialLocation: initialLocation,
+    refreshListenable: refreshListenable,
+    redirect: readAuthState == null
+        ? null
+        : (context, routerState) =>
+              _authRedirect(readAuthState(), routerState.uri.path),
     routes: [
       GoRoute(path: '/', redirect: (context, state) => AppRoutes.welcome),
       GoRoute(
@@ -26,13 +54,23 @@ GoRouter createAppRouter({String initialLocation = AppRoutes.welcome}) {
         builder: (context, state) => const RegisterScreen(),
       ),
       GoRoute(
-        path: AppRoutes.devClient,
-        redirect: (context, state) => AppRoutes.clientHome,
+        path: AppRoutes.sessionSplash,
+        builder: (context, state) => const SessionSplashScreen(),
       ),
       GoRoute(
-        path: AppRoutes.devDriver,
-        redirect: (context, state) => AppRoutes.driverCourses,
+        path: AppRoutes.adminUnsupported,
+        builder: (context, state) => const AdminUnsupportedScreen(),
       ),
+      if (kDebugMode) ...[
+        GoRoute(
+          path: AppRoutes.devClient,
+          redirect: (context, state) => AppRoutes.clientHome,
+        ),
+        GoRoute(
+          path: AppRoutes.devDriver,
+          redirect: (context, state) => AppRoutes.driverCourses,
+        ),
+      ],
       ..._clientRoutes,
       ..._driverRoutes,
     ],
@@ -40,6 +78,37 @@ GoRouter createAppRouter({String initialLocation = AppRoutes.welcome}) {
       body: Center(child: Text('Écran introuvable : ${state.uri.path}')),
     ),
   );
+}
+
+String? _authRedirect(AuthState auth, String path) {
+  if (kDebugMode &&
+      (path == AppRoutes.devClient || path == AppRoutes.devDriver)) {
+    return null;
+  }
+  if (auth.status == AuthStatus.initializing) {
+    return path == AppRoutes.sessionSplash ? null : AppRoutes.sessionSplash;
+  }
+  if (auth.status == AuthStatus.authenticating) return null;
+
+  const publicRoutes = {AppRoutes.welcome, AppRoutes.login, AppRoutes.register};
+  if (auth.status == AuthStatus.unauthenticated) {
+    return publicRoutes.contains(path) ? null : AppRoutes.welcome;
+  }
+
+  final role = auth.user!.role;
+  if (role == UserRole.admin) {
+    return path == AppRoutes.adminUnsupported
+        ? null
+        : AppRoutes.adminUnsupported;
+  }
+  if (role == UserRole.client) {
+    return path.startsWith('/client/') ? null : AppRoutes.clientHome;
+  }
+  return path.startsWith('/driver/') ? null : AppRoutes.driverCourses;
+}
+
+final class _RouterRefreshNotifier extends ChangeNotifier {
+  void notify() => notifyListeners();
 }
 
 final _clientRoutes = <RouteBase>[

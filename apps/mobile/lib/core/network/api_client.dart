@@ -21,7 +21,24 @@ abstract final class ApiClient {
       ),
     );
 
-    // Phase 2 will add JWT attachment and refresh handling here.
+    addErrorMapper(dio);
+    return dio;
+  }
+
+  static Dio createBase({String baseUrl = ApiConfig.baseUrl}) => Dio(
+    BaseOptions(
+      baseUrl: baseUrl,
+      connectTimeout: const Duration(seconds: 15),
+      receiveTimeout: const Duration(seconds: 15),
+      sendTimeout: const Duration(seconds: 15),
+      headers: const {
+        'Accept': 'application/json',
+        'Content-Type': 'application/json',
+      },
+    ),
+  );
+
+  static void addErrorMapper(Dio dio) {
     dio.interceptors.add(
       InterceptorsWrapper(
         onError: (error, handler) => handler.reject(
@@ -35,6 +52,5 @@ abstract final class ApiClient {
         ),
       ),
     );
-    return dio;
   }
 }

@@ -2,6 +2,8 @@ abstract final class AppRoutes {
   static const welcome = '/welcome';
   static const login = '/login';
   static const register = '/register';
+  static const sessionSplash = '/session';
+  static const adminUnsupported = '/admin-not-supported';
 
   static const clientHome = '/client/home';
   static const clientDeliveries = '/client/deliveries';

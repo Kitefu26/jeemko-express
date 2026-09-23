@@ -50,7 +50,7 @@ lib/
 │   ├── storage/       # abstraction et implémentation sécurisée des jetons
 │   └── widgets/       # composants visuels partagés
 ├── features/
-│   ├── auth/          # modèles de session et écrans visuels
+│   ├── auth/          # API, repository, session Riverpod et écrans Auth
 │   ├── client/        # shell Client
 │   └── driver/        # shell Livreur
 └── main.dart
@@ -62,18 +62,30 @@ L'organisation est feature-first et volontairement pragmatique. Les dossiers `de
 
 - **State management :** `flutter_riverpod`, unique solution d'état retenue ;
 - **Routing :** `go_router` ;
-- **HTTP :** `dio`, configuré avec base URL, timeouts, JSON et point d'extension pour les futurs intercepteurs JWT ;
+- **HTTP :** `dio`, avec Bearer automatique, refresh contrôlé et rejeu unique des requêtes ayant reçu `401` ;
 - **Stockage :** `flutter_secure_storage` derrière `TokenStorage` ; aucun JWT dans `SharedPreferences` ;
 - **UI :** thème et composants traduits de `docs/design/design-system.md`.
 
-Les modèles `AppUser`, `UserRole`, `UserStatus` et `AuthSession` préparent le vrai contrat backend sans créer de session fictive.
+Les modèles `AppUser`, `UserRole`, `UserStatus` et `AuthSession` parsèrent strictement le contrat backend. Une valeur de rôle ou de statut inconnue est refusée.
+
+## Authentification mobile
+
+- Register crée le compte sans ouvrir automatiquement une session.
+- Login sauvegarde uniquement les access et refresh tokens dans le stockage sécurisé.
+- `/auth/me` recharge le profil complet depuis PostgreSQL au démarrage.
+- Un seul refresh peut être exécuté à la fois : les requêtes concurrentes partagent la même future, ce qui protège la rotation du refresh token.
+- Après un refresh réussi, les deux nouveaux tokens sont sauvegardés et la requête initiale est rejouée une seule fois.
+- Un refresh impossible supprime la session locale et renvoie l'utilisateur vers l'authentification.
+- Le logout tente la révocation backend, mais supprime toujours la session locale si le serveur est inaccessible.
+- Les comptes `CLIENT` et `DRIVER` sont dirigés vers leurs shells respectifs. `ADMIN` reçoit un écran indiquant d'utiliser l'administration web.
+- Les comptes `SUSPENDED` ou `DISABLED` ne peuvent pas ouvrir ou restaurer une session.
 
 ## Routes disponibles
 
 - `/welcome`, `/login`, `/register` ;
 - `/client/home`, `/client/deliveries`, `/client/notifications`, `/client/profile` ;
 - `/driver/courses`, `/driver/active`, `/driver/notifications`, `/driver/profile` ;
-- `/dev/client`, `/dev/driver` : raccourcis de développement vers les shells, sans état d'authentification persistant.
+- `/dev/client`, `/dev/driver` : raccourcis disponibles uniquement dans les builds de développement ; ils sont absents des builds de production.
 
 ## Validation
 
@@ -86,4 +98,4 @@ flutter build apk --debug --dart-define=API_BASE_URL=http://10.0.2.2:3000
 
 ## Périmètre de cette phase
 
-Ne sont pas encore connectés : authentification réelle, livraisons, notifications, GPS, Socket.IO et Maps. La carte fictive, l'ETA « 12 min », la simulation de livraison et les statistiques Admin de la maquette ne sont pas portés dans Flutter.
+L'authentification réelle est connectée. Les livraisons, zones, tarifs, notifications métier, GPS, Socket.IO et Maps ne sont pas encore connectés dans Flutter. La carte fictive, l'ETA « 12 min », la simulation de livraison et les statistiques Admin de la maquette ne sont pas portés dans Flutter.

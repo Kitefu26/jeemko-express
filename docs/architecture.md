@@ -16,18 +16,22 @@
 - Cette maquette sert à valider le design et les parcours avant l'implémentation Flutter ; elle n'est pas l'application mobile finale.
 - Le design system associé est documenté dans `docs/design/design-system.md`.
 
-## Application mobile Flutter — Fondation Phase 1
+## Application mobile Flutter — Authentification Phase 2
 
 - Le projet Flutter commun aux rôles `CLIENT` et `DRIVER` est situé dans `apps/mobile` ; le rôle `ADMIN` reste destiné à `apps/admin`.
 - L'architecture est organisée par fonctionnalité, avec des fondations partagées dans `lib/app` et `lib/core`.
 - `flutter_riverpod` est l'unique solution de gestion d'état et `go_router` centralise la navigation.
 - Le design system Flutter traduit les couleurs, la typographie, les espacements, les rayons et les composants de base validés dans `docs/design/design-system.md`.
 - `Dio` fournit un client HTTP centralisé. `API_BASE_URL` est fourni par `--dart-define` et utilise `http://10.0.2.2:3000` comme valeur de développement pour l'émulateur Android.
-- Les futurs access et refresh tokens seront stockés avec `flutter_secure_storage` derrière une abstraction testable ; aucune session réelle n'est encore créée.
-- Welcome est implémenté conformément à la maquette. Login et Register sont uniquement visuels dans cette phase.
+- Les access et refresh tokens sont stockés avec `flutter_secure_storage` derrière une abstraction testable ; aucun JWT n'est stocké dans `SharedPreferences`.
+- Welcome, Login et Register sont connectés au backend réel. Register ne connecte pas automatiquement le nouveau compte.
+- L'application restaure la session avec `/auth/me`, sans utiliser le JWT comme profil utilisateur.
+- Dio ajoute le Bearer aux requêtes protégées et effectue un refresh single-flight : plusieurs `401` simultanés déclenchent une seule rotation, puis chaque requête est rejouée au maximum une fois.
+- Un refresh échoué nettoie la session locale. Le logout tente la révocation backend et nettoie toujours les tokens locaux, même si le serveur est inaccessible.
+- `go_router` protège les routes par rôle : `CLIENT` utilise le shell Client, `DRIVER` le shell Livreur et `ADMIN` est renvoyé vers l'administration web.
+- Les routes `/dev/client` et `/dev/driver` n'existent que dans les builds de développement et ne peuvent pas contourner l'authentification en production.
 - Les shells Client et Livreur exposent chacun quatre destinations avec des contenus structurants temporaires.
-- Les routes `/dev/client` et `/dev/driver` permettent d'inspecter les shells sans simuler ni persister une authentification.
-- Aucune intégration Auth API, Deliveries, Notifications, GPS, Socket.IO, Maps ou push mobile n'est active dans cette phase.
+- Aucune intégration Flutter Deliveries, Zones, Pricing, Notifications métier, GPS, Socket.IO, Maps ou push mobile n'est active dans cette phase.
 - Les éléments exclusivement visuels de la maquette — carte fictive, ETA fictif, simulation de livraison et statistiques Admin — ne sont pas portés comme fonctionnalités mobiles.
 
 ### Authentification
@@ -41,6 +45,10 @@
 - Révocation du Refresh Token lors de `/auth/logout`
 - Routes protégées avec Passport + `JwtStrategy` + `JwtAuthGuard`
 - Rôles : CLIENT, DRIVER, ADMIN
+- Login, refresh, `/auth/me` et `JwtStrategy` rechargent l'utilisateur depuis PostgreSQL et refusent les comptes `SUSPENDED` ou `DISABLED` avec `403 Forbidden`.
+- `/auth/me` retourne le profil public complet, sans `password_hash`.
+- Les refresh tokens incluent un `jti` unique afin que deux rotations dans la même seconde ne puissent pas produire le même JWT.
+- Le statut du compte est vérifié avant la révocation de l'ancien refresh token ; un refresh refusé pour compte inactif n'est donc pas consommé.
 
 ### ZonesModule
 
@@ -328,6 +336,7 @@ Implémentés :
 - `NotificationsModule` — Phase 1
 - `TrackingModule` — Phase 1
 - `TrackingModule` — Phase 2 Redis + WebSocket
+- Authentification mobile Flutter — Phase 2
 
 Prochaine étape :
 

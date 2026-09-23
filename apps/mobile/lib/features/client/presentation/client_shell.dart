@@ -1,8 +1,10 @@
 import 'package:flutter/material.dart';
+import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:go_router/go_router.dart';
 
 import '../../../core/constants/app_routes.dart';
 import '../../../core/widgets/app_layout.dart';
+import '../../auth/presentation/controllers/auth_controller.dart';
 
 class ClientShell extends StatelessWidget {
   const ClientShell({
@@ -58,13 +60,13 @@ class ClientShell extends StatelessWidget {
   }
 }
 
-class ClientPlaceholder extends StatelessWidget {
+class ClientPlaceholder extends ConsumerWidget {
   const ClientPlaceholder({super.key, required this.section});
 
   final String section;
 
   @override
-  Widget build(BuildContext context) {
+  Widget build(BuildContext context, WidgetRef ref) {
     final (icon, description) = switch (section) {
       'Accueil' => (
         Icons.local_shipping_outlined,
@@ -83,13 +85,18 @@ class ClientPlaceholder extends StatelessWidget {
         'Les informations du compte seront chargées après l’authentification réelle.',
       ),
     };
-    return Align(
-      alignment: Alignment.topCenter,
-      child: PlaceholderPanel(
-        icon: icon,
-        title: section,
-        description: description,
-      ),
+    return Column(
+      children: [
+        PlaceholderPanel(icon: icon, title: section, description: description),
+        if (section == 'Profil') ...[
+          const SizedBox(height: 20),
+          TextButton.icon(
+            onPressed: () => ref.read(authControllerProvider.notifier).logout(),
+            icon: const Icon(Icons.logout_rounded),
+            label: const Text('Se déconnecter'),
+          ),
+        ],
+      ],
     );
   }
 }

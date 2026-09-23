@@ -6,6 +6,8 @@ import 'package:jeemko_express/app/app.dart';
 import 'package:jeemko_express/app/router/app_router.dart';
 import 'package:jeemko_express/app/theme/app_colors.dart';
 import 'package:jeemko_express/core/constants/app_routes.dart';
+import 'package:jeemko_express/core/storage/secure_token_storage.dart';
+import 'package:jeemko_express/core/storage/token_storage.dart';
 
 void main() {
   Future<GoRouter> pumpApp(
@@ -14,7 +16,14 @@ void main() {
   }) async {
     final router = createAppRouter(initialLocation: initialLocation);
     addTearDown(router.dispose);
-    await tester.pumpWidget(ProviderScope(child: JeemkoApp(router: router)));
+    await tester.pumpWidget(
+      ProviderScope(
+        overrides: [
+          tokenStorageProvider.overrideWithValue(InMemoryTokenStorage()),
+        ],
+        child: JeemkoApp(router: router),
+      ),
+    );
     await tester.pumpAndSettle();
     return router;
   }
@@ -97,7 +106,14 @@ void main() {
       AppRoutes.driverCourses,
     ]) {
       final router = createAppRouter(initialLocation: route);
-      await tester.pumpWidget(ProviderScope(child: JeemkoApp(router: router)));
+      await tester.pumpWidget(
+        ProviderScope(
+          overrides: [
+            tokenStorageProvider.overrideWithValue(InMemoryTokenStorage()),
+          ],
+          child: JeemkoApp(router: router),
+        ),
+      );
       await tester.pumpAndSettle();
       expect(
         tester.takeException(),

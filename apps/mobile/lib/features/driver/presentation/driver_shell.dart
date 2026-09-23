@@ -1,8 +1,10 @@
 import 'package:flutter/material.dart';
+import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:go_router/go_router.dart';
 
 import '../../../core/constants/app_routes.dart';
 import '../../../core/widgets/app_layout.dart';
+import '../../auth/presentation/controllers/auth_controller.dart';
 
 class DriverShell extends StatelessWidget {
   const DriverShell({
@@ -58,13 +60,13 @@ class DriverShell extends StatelessWidget {
   }
 }
 
-class DriverPlaceholder extends StatelessWidget {
+class DriverPlaceholder extends ConsumerWidget {
   const DriverPlaceholder({super.key, required this.section});
 
   final String section;
 
   @override
-  Widget build(BuildContext context) {
+  Widget build(BuildContext context, WidgetRef ref) {
     final (icon, description) = switch (section) {
       'Courses' => (
         Icons.route_outlined,
@@ -83,13 +85,18 @@ class DriverPlaceholder extends StatelessWidget {
         'La disponibilité et le profil seront connectés après l’authentification.',
       ),
     };
-    return Align(
-      alignment: Alignment.topCenter,
-      child: PlaceholderPanel(
-        icon: icon,
-        title: section,
-        description: description,
-      ),
+    return Column(
+      children: [
+        PlaceholderPanel(icon: icon, title: section, description: description),
+        if (section == 'Profil') ...[
+          const SizedBox(height: 20),
+          TextButton.icon(
+            onPressed: () => ref.read(authControllerProvider.notifier).logout(),
+            icon: const Icon(Icons.logout_rounded),
+            label: const Text('Se déconnecter'),
+          ),
+        ],
+      ],
     );
   }
 }
