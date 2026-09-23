@@ -2,11 +2,13 @@ import 'dart:async';
 
 import 'package:dio/dio.dart';
 import 'package:flutter/material.dart';
+import 'package:flutter/services.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:go_router/go_router.dart';
 import 'package:jeemko_express/app/theme/app_theme.dart';
 import 'package:jeemko_express/core/constants/app_routes.dart';
+import 'package:jeemko_express/core/errors/api_exception.dart';
 import 'package:jeemko_express/core/network/api_client.dart';
 import 'package:jeemko_express/features/deliveries/data/deliveries_api.dart';
 import 'package:jeemko_express/features/deliveries/domain/delivery.dart';
@@ -64,23 +66,142 @@ void main() {
     expect(find.text('Réessayer'), findsOneWidget);
   });
 
-  testWidgets('delivery detail renders server tracking, status and price', (
+  testWidgets('delivery detail renders real route, tracking and server price', (
     tester,
   ) async {
-    await tester.pumpWidget(
-      ProviderScope(
-        overrides: [
-          deliveryDetailProvider(_delivery.id)
-              .overrideWith((ref) async => _delivery),
-        ],
-        child: _material(DeliveryDetailScreen(deliveryId: _delivery.id)),
-      ),
-    );
+    await _pumpDetail(tester, (_) async => _delivery);
     await tester.pumpAndSettle();
     expect(find.text('JEX-20260923-ABCDEF123456'), findsOneWidget);
-    expect(find.text('En attente'), findsOneWidget);
-    expect(find.text('2 000 FCFA'), findsOneWidget);
+    expect(find.text('En attente'), findsWidgets);
+    expect(find.text('Liberté 6'), findsOneWidget);
+    expect(find.text('Almadies'), findsOneWidget);
+    expect(find.text('Historique'), findsNothing);
+    await tester.scrollUntilVisible(
+      find.text('Awa Ndiaye'),
+      300,
+      scrollable: find.byType(Scrollable).first,
+    );
     expect(find.text('Awa Ndiaye'), findsOneWidget);
+    await tester.scrollUntilVisible(
+      find.text('2 000 FCFA'),
+      300,
+      scrollable: find.byType(Scrollable).first,
+    );
+    await tester.pumpAndSettle();
+    expect(find.text('2 000 FCFA'), findsOneWidget);
+  });
+
+  for (final entry in const {
+    'PENDING': 'pending',
+    'ASSIGNED': 'assigned',
+    'PICKED_UP': 'pickedUp',
+    'IN_TRANSIT': 'inTransit',
+    'DELIVERED': 'delivered',
+    'CANCELLED': 'cancelled',
+    'FAILED': 'failed',
+  }.entries) {
+    testWidgets('delivery detail marks ${entry.key} as current', (
+      tester,
+    ) async {
+      final delivery = Delivery.fromJson(deliveryJson(status: entry.key));
+      await _pumpDetail(tester, (_) async => delivery);
+      await tester.pumpAndSettle();
+      expect(
+        find.byKey(ValueKey('progress-${entry.value}-current')),
+        findsOneWidget,
+      );
+      expect(find.text('Actuelle'), findsOneWidget);
+      if (entry.key == 'CANCELLED' || entry.key == 'FAILED') {
+        expect(find.text('Livrée'), findsNothing);
+      }
+    });
+  }
+
+  testWidgets('delivery detail only displays timestamps supplied by backend', (
+    tester,
+  ) async {
+    final delivery = Delivery.fromJson(
+      deliveryJson(
+        status: 'DELIVERED',
+        driverId: '50000000-0000-4000-8000-000000000001',
+        assignedAt: '2026-09-23T08:00:00.000Z',
+        pickedUpAt: '2026-09-23T08:30:00.000Z',
+        deliveredAt: '2026-09-23T09:00:00.000Z',
+      ),
+    );
+    await _pumpDetail(tester, (_) async => delivery);
+    await tester.pumpAndSettle();
+    await tester.drag(find.byType(ListView), const Offset(0, -2000));
+    await tester.pumpAndSettle();
+    expect(find.text('Assignée le'), findsOneWidget);
+    expect(find.text('Récupérée le'), findsOneWidget);
+    expect(find.text('Livrée le'), findsOneWidget);
+    expect(find.text('Annulée le'), findsNothing);
+    expect(find.text('Acceptée le'), findsNothing);
+    expect(find.text('En transit le'), findsNothing);
+    expect(find.text('Un livreur a été assigné.'), findsOneWidget);
+  });
+
+  testWidgets('delivery detail copies the server tracking number', (
+    tester,
+  ) async {
+    tester.binding.defaultBinaryMessenger.setMockMethodCallHandler(
+      SystemChannels.platform,
+      (call) async => null,
+    );
+    addTearDown(
+      () => tester.binding.defaultBinaryMessenger.setMockMethodCallHandler(
+        SystemChannels.platform,
+        null,
+      ),
+    );
+    await _pumpDetail(tester, (_) async => _delivery);
+    await tester.pumpAndSettle();
+    await tester.tap(find.byTooltip('Copier le numéro de suivi'));
+    await tester.pumpAndSettle();
+    expect(find.text('Numéro de suivi copié'), findsOneWidget);
+  });
+
+  testWidgets('pull-to-refresh reloads detail with its latest status', (
+    tester,
+  ) async {
+    var calls = 0;
+    await _pumpDetail(tester, (_) async {
+      calls++;
+      return Delivery.fromJson(
+        deliveryJson(status: calls == 1 ? 'PENDING' : 'ASSIGNED'),
+      );
+    });
+    await tester.pumpAndSettle();
+    expect(
+      find.byKey(const ValueKey('progress-pending-current')),
+      findsOneWidget,
+    );
+    await tester.drag(find.byType(ListView), const Offset(0, 500));
+    await tester.pump();
+    await tester.pumpAndSettle();
+    expect(calls, 2);
+    expect(
+      find.byKey(const ValueKey('progress-assigned-current')),
+      findsOneWidget,
+    );
+  });
+
+  testWidgets('delivery detail exposes error and retry states', (tester) async {
+    var calls = 0;
+    await _pumpDetail(tester, (_) async {
+      calls++;
+      if (calls == 1) {
+        throw const NotFoundException('not found');
+      }
+      return _delivery;
+    });
+    await tester.pumpAndSettle();
+    expect(find.text('Livraison introuvable.'), findsOneWidget);
+    await tester.tap(find.text('Réessayer'));
+    await tester.pumpAndSettle();
+    expect(calls, 2);
+    expect(find.text('JEX-20260923-ABCDEF123456'), findsOneWidget);
   });
 
   testWidgets('new delivery refuses an incomplete form', (tester) async {
@@ -257,6 +378,33 @@ Future<void> _pumpNewDelivery(
     ),
   );
   await tester.pumpAndSettle();
+}
+
+Future<void> _pumpDetail(
+  WidgetTester tester,
+  Future<Delivery> Function(Ref ref) load,
+) async {
+  final localities = <Locality>[
+    Locality.fromJson(
+      localityJson(
+        id: '20000000-0000-4000-8000-000000000002',
+        name: 'Liberté 6',
+        zoneName: 'Zone B',
+      ),
+    ),
+    Locality.fromJson(localityJson()),
+  ];
+  await tester.pumpWidget(
+    ProviderScope(
+      key: UniqueKey(),
+      retry: (_, _) => null,
+      overrides: [
+        deliveryDetailProvider(_delivery.id).overrideWith(load),
+        localitiesProvider.overrideWith((ref) async => localities),
+      ],
+      child: _material(DeliveryDetailScreen(deliveryId: _delivery.id)),
+    ),
+  );
 }
 
 Future<void> _selectRoute(WidgetTester tester) async {

@@ -110,6 +110,17 @@ flutter build apk --debug --dart-define=API_BASE_URL=http://10.0.2.2:3000
 - Le prix est formaté en XOF et les dates sont formatées pour l'affichage par des utilitaires centralisés.
 - L'accueil et la liste proposent le pull-to-refresh et leurs providers sont invalidés après une création réussie.
 
+## Détail Client et progression — Phase 3B
+
+- Le détail Client présente le numéro de suivi serveur, le statut, le trajet avec les localités actives, le destinataire, les informations de colis disponibles, le tarif snapshot serveur, les notes et les dates réellement retournées par `GET /deliveries/:id`.
+- L'API Client n'expose pas encore `delivery_status_history`. L'interface affiche donc une **progression de la livraison** dérivée uniquement du statut courant, et non un historique supposé.
+- `CONFIRMED` reste une étape optionnelle : une livraison peut être affectée directement depuis `PENDING`, conformément au workflow backend.
+- `CANCELLED` et `FAILED` sont des branches terminales explicites et ne sont jamais prolongées visuellement jusqu'à `DELIVERED`. Aucune cause n'est inventée.
+- Seuls `createdAt`, `updatedAt`, `assignedAt`, `pickedUpAt`, `deliveredAt` et `cancelledAt` sont affichés lorsqu'ils existent. Flutter ne fabrique ni `acceptedAt` ni `inTransitAt`.
+- Le détail se recharge manuellement par pull-to-refresh et invalide la liste Client afin que son prochain chargement puisse récupérer le statut récent. Aucun polling n'est actif.
+- Le numéro de suivi peut être copié sans dépendance supplémentaire. Flutter ne le génère jamais.
+- `canTrackDelivery()` reflète le contrat backend (`ACCEPTED`, `PICKED_UP`, `IN_TRANSIT`) pour une intégration future. Aucun écran GPS, Maps ou Socket.IO n'est encore exposé.
+
 ## Périmètre actuel
 
 L'authentification et le workflow Client de création/consultation des livraisons sont connectés. Les fonctionnalités Livreur, notifications métier, GPS, Socket.IO et Maps ne sont pas encore connectées dans Flutter. La carte fictive, l'ETA « 12 min », la simulation de livraison et les statistiques Admin de la maquette ne sont pas portés dans Flutter.

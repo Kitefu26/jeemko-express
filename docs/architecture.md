@@ -46,6 +46,17 @@
 - Les neuf statuts backend sont parsés strictement et leur libellé/style UI est centralisé. Les prix XOF et les dates disposent également de formatters centralisés.
 - Les appels de livraison réutilisent le client Dio authentifié de la Phase 2. Un `403` métier ou de rôle déclenche une vérification single-flight de `/auth/me` : la session est conservée si le compte reste `ACTIVE`, et supprimée uniquement si le compte est devenu `SUSPENDED` ou `DISABLED`. Cette vérification utilise le client Auth hors de l'intercepteur protégé afin d'éviter toute boucle.
 
+## Application mobile Flutter — Client Phase 3B
+
+- `GET /deliveries/:id` alimente un détail Client enrichi : tracking number serveur, statut, localités et adresses, destinataire, colis disponible, tarif snapshot, notes et timestamps réellement exposés.
+- Le backend n'expose pas `delivery_status_history` au Client. Flutter présente une **progression** dérivée du seul statut courant et ne la qualifie pas d'historique.
+- La progression prend en charge les neuf statuts backend. `CONFIRMED` est représenté comme optionnel lorsqu'un statut ultérieur est courant, car l'affectation peut partir directement de `PENDING`.
+- `CANCELLED` et `FAILED` forment des branches terminales sans prolongement fictif jusqu'à `DELIVERED` et sans cause inventée.
+- Flutter affiche uniquement `createdAt`, `updatedAt`, `assignedAt`, `pickedUpAt`, `deliveredAt` et `cancelledAt` lorsqu'ils sont fournis. Il ne dérive ni `acceptedAt` ni `inTransitAt`.
+- Le détail propose une copie locale du tracking number et un pull-to-refresh manuel. Le rafraîchissement invalide également la liste Client ; aucun polling ni cache complexe n'est introduit.
+- La règle `canTrackDelivery()` est centralisée et correspond au TrackingModule : seuls `ACCEPTED`, `PICKED_UP` et `IN_TRANSIT` sont trackables. Elle prépare une phase future sans afficher de CTA ou de carte fictive.
+- Aucun GPS, Maps, Socket.IO ou endpoint Notifications n'est connecté dans Flutter pendant cette phase.
+
 ### Authentification
 
 - Authentification par numéro de téléphone + mot de passe
@@ -350,6 +361,7 @@ Implémentés :
 - `TrackingModule` — Phase 2 Redis + WebSocket
 - Authentification mobile Flutter — Phase 2
 - Application mobile Flutter — Client Phase 3A : accueil, devis, création, liste et détail des livraisons
+- Application mobile Flutter — Client Phase 3B : détail enrichi, progression et rafraîchissement manuel
 
 Prochaine étape :
 
