@@ -1,0 +1,279 @@
+import 'dart:async';
+
+import 'package:dio/dio.dart';
+import 'package:flutter/material.dart';
+import 'package:flutter_riverpod/flutter_riverpod.dart';
+import 'package:flutter_test/flutter_test.dart';
+import 'package:go_router/go_router.dart';
+import 'package:jeemko_express/app/theme/app_theme.dart';
+import 'package:jeemko_express/core/constants/app_routes.dart';
+import 'package:jeemko_express/core/network/api_client.dart';
+import 'package:jeemko_express/features/deliveries/data/deliveries_api.dart';
+import 'package:jeemko_express/features/deliveries/domain/delivery.dart';
+import 'package:jeemko_express/features/deliveries/presentation/client_home_screen.dart';
+import 'package:jeemko_express/features/deliveries/presentation/deliveries_list_screen.dart';
+import 'package:jeemko_express/features/deliveries/presentation/delivery_detail_screen.dart';
+import 'package:jeemko_express/features/deliveries/presentation/delivery_success_screen.dart';
+import 'package:jeemko_express/features/deliveries/presentation/new_delivery_screen.dart';
+import 'package:jeemko_express/features/locations/data/locations_api.dart';
+import 'package:jeemko_express/features/locations/domain/locality.dart';
+import 'package:jeemko_express/features/pricing/data/pricing_api.dart';
+
+import '../../helpers/delivery_fixtures.dart';
+import '../../helpers/queue_http_adapter.dart';
+
+void main() {
+  testWidgets('Client Home exposes loading, empty and recent states', (
+    tester,
+  ) async {
+    final pending = Completer<List<Delivery>>();
+    await _pumpHome(tester, () => pending.future);
+    expect(find.byType(CircularProgressIndicator), findsOneWidget);
+    pending.complete([]);
+    await tester.pumpAndSettle();
+    expect(find.text('Aucune livraison pour le moment.'), findsOneWidget);
+
+    await _pumpHome(tester, () async => [_delivery]);
+    await tester.pumpAndSettle();
+    expect(find.text('JEX-20260923-ABCDEF123456'), findsOneWidget);
+    expect(find.text('2 000 FCFA'), findsOneWidget);
+  });
+
+  testWidgets('Client Home CTA navigates to new delivery', (tester) async {
+    await _pumpHome(tester, () async => []);
+    await tester.pumpAndSettle();
+    await tester.tap(find.text('Nouvelle livraison'));
+    await tester.pumpAndSettle();
+    expect(find.text('NEW DELIVERY'), findsOneWidget);
+  });
+
+  testWidgets('delivery list supports empty, success and error with retry', (
+    tester,
+  ) async {
+    await _pumpList(tester, () async => []);
+    await tester.pumpAndSettle();
+    expect(find.text('Aucune livraison pour le moment.'), findsOneWidget);
+
+    await _pumpList(tester, () async => [_delivery]);
+    await tester.pumpAndSettle();
+    expect(find.text('Route des Almadies'), findsOneWidget);
+
+    await _pumpList(tester, () async => throw Exception('offline'));
+    await tester.pumpAndSettle();
+    expect(find.text('Impossible de charger vos livraisons.'), findsOneWidget);
+    expect(find.text('Réessayer'), findsOneWidget);
+  });
+
+  testWidgets('delivery detail renders server tracking, status and price', (
+    tester,
+  ) async {
+    await tester.pumpWidget(
+      ProviderScope(
+        overrides: [
+          deliveryDetailProvider(_delivery.id)
+              .overrideWith((ref) async => _delivery),
+        ],
+        child: _material(DeliveryDetailScreen(deliveryId: _delivery.id)),
+      ),
+    );
+    await tester.pumpAndSettle();
+    expect(find.text('JEX-20260923-ABCDEF123456'), findsOneWidget);
+    expect(find.text('En attente'), findsOneWidget);
+    expect(find.text('2 000 FCFA'), findsOneWidget);
+    expect(find.text('Awa Ndiaye'), findsOneWidget);
+  });
+
+  testWidgets('new delivery refuses an incomplete form', (tester) async {
+    await _pumpNewDelivery(tester);
+    await _selectRoute(tester);
+    final summaryButton = find.widgetWithText(
+      FilledButton,
+      'Voir le récapitulatif',
+    );
+    await tester.drag(find.byType(ListView), const Offset(0, -2000));
+    await tester.pumpAndSettle();
+    await tester.drag(find.byType(ListView), const Offset(0, -400));
+    await tester.pumpAndSettle();
+    await tester.tap(summaryButton);
+    await tester.pump();
+    expect(find.text('Ce champ est obligatoire.'), findsWidgets);
+    expect(find.text('Vérifier et confirmer'), findsNothing);
+  });
+
+  testWidgets('new delivery shows quote, loading and server confirmation', (
+    tester,
+  ) async {
+    final createResponse = Completer<ResponseBody>();
+    await _pumpNewDelivery(tester, createResponse: createResponse);
+    await _selectRoute(tester);
+    expect(find.text('2 000 FCFA'), findsOneWidget);
+
+    final fields = find.byType(TextFormField);
+    for (final entry in <(int, String)>[
+      (0, 'Liberté 6 Extension'),
+      (1, '14.716677'),
+      (2, '-17.467686'),
+      (3, 'Route des Almadies'),
+      (4, '14.744927'),
+      (5, '-17.525482'),
+      (6, 'Awa Ndiaye'),
+      (7, '+221770000000'),
+    ]) {
+      await tester.enterText(fields.at(entry.$1), entry.$2);
+    }
+    final summaryButton = find.widgetWithText(
+      FilledButton,
+      'Voir le récapitulatif',
+    );
+    await tester.drag(find.byType(ListView), const Offset(0, -2000));
+    await tester.pumpAndSettle();
+    await tester.drag(find.byType(ListView), const Offset(0, -400));
+    await tester.pumpAndSettle();
+    await tester.tap(summaryButton);
+    await tester.pumpAndSettle();
+    expect(find.text('Vérifier et confirmer'), findsOneWidget);
+    expect(find.text('Tarif serveur'), findsOneWidget);
+
+    await tester.tap(find.text('Confirmer la livraison'));
+    await tester.pump();
+    expect(find.byType(CircularProgressIndicator), findsOneWidget);
+    createResponse.complete(jsonResponse(deliveryJson(), 201));
+    await tester.pumpAndSettle();
+    expect(find.text('Livraison créée !'), findsOneWidget);
+    expect(find.text('JEX-20260923-ABCDEF123456'), findsOneWidget);
+    expect(find.text('2 000 FCFA'), findsOneWidget);
+    await tester.tap(find.text('Voir la livraison'));
+    await tester.pumpAndSettle();
+    expect(find.text('DETAIL'), findsOneWidget);
+    await tester.pageBack();
+    await tester.pumpAndSettle();
+    expect(find.text('Livraison créée !'), findsOneWidget);
+  });
+}
+
+final _delivery = Delivery.fromJson(deliveryJson());
+
+Future<void> _pumpHome(
+  WidgetTester tester,
+  Future<List<Delivery>> Function() load,
+) async {
+  final router = GoRouter(
+    routes: [
+      GoRoute(path: '/', builder: (_, _) => const ClientHomeScreen()),
+      GoRoute(
+        path: AppRoutes.clientNewDelivery,
+        builder: (_, _) => const Scaffold(body: Text('NEW DELIVERY')),
+      ),
+      GoRoute(
+        path: '/client/deliveries/:id',
+        builder: (_, _) =>
+            Scaffold(appBar: AppBar(), body: const Text('DETAIL')),
+      ),
+      GoRoute(
+        path: AppRoutes.clientDeliveries,
+        builder: (_, _) => const Scaffold(body: Text('ALL')),
+      ),
+    ],
+  );
+  addTearDown(router.dispose);
+  await tester.pumpWidget(
+    ProviderScope(
+      key: UniqueKey(),
+      overrides: [deliveriesProvider.overrideWith((ref) => load())],
+      child: MaterialApp.router(theme: AppTheme.light, routerConfig: router),
+    ),
+  );
+}
+
+Future<void> _pumpList(
+  WidgetTester tester,
+  Future<List<Delivery>> Function() load,
+) => tester.pumpWidget(
+  ProviderScope(
+    key: UniqueKey(),
+    overrides: [deliveriesProvider.overrideWith((ref) => load())],
+    child: _material(const DeliveriesListScreen()),
+  ),
+);
+
+Future<void> _pumpNewDelivery(
+  WidgetTester tester, {
+  Completer<ResponseBody>? createResponse,
+}) async {
+  final dio = ApiClient.create(baseUrl: 'http://test');
+  dio.httpClientAdapter = QueueHttpAdapter((options) async {
+    if (options.path == '/pricing/quote') {
+      return jsonResponse(quoteJson(), 200);
+    }
+    if (options.path == '/deliveries') {
+      return createResponse?.future ?? jsonResponse(deliveryJson(), 201);
+    }
+    throw StateError('Unexpected ${options.path}');
+  });
+  final localities = <Locality>[
+    Locality.fromJson(
+      localityJson(
+        id: '20000000-0000-4000-8000-000000000002',
+        name: 'Liberté 6',
+        zoneName: 'Zone B',
+      ),
+    ),
+    Locality.fromJson(localityJson()),
+  ];
+  final router = GoRouter(
+    routes: [
+      GoRoute(
+        path: '/',
+        builder: (_, _) => const Scaffold(body: NewDeliveryScreen()),
+      ),
+      GoRoute(
+        path: AppRoutes.clientDeliverySuccess,
+        builder: (_, state) => Scaffold(
+          body: DeliverySuccessScreen(
+            data: state.extra! as DeliverySuccessData,
+          ),
+        ),
+      ),
+      GoRoute(
+        path: '/client/deliveries/:id',
+        builder: (_, _) =>
+            Scaffold(appBar: AppBar(), body: const Text('DETAIL')),
+      ),
+      GoRoute(
+        path: AppRoutes.clientHome,
+        builder: (_, _) => const Scaffold(body: Text('HOME')),
+      ),
+    ],
+  );
+  addTearDown(router.dispose);
+  await tester.pumpWidget(
+    ProviderScope(
+      overrides: [
+        localitiesProvider.overrideWith((ref) async => localities),
+        pricingApiProvider.overrideWithValue(PricingApi(dio)),
+        deliveriesApiProvider.overrideWithValue(DeliveriesApi(dio)),
+      ],
+      child: MaterialApp.router(theme: AppTheme.light, routerConfig: router),
+    ),
+  );
+  await tester.pumpAndSettle();
+}
+
+Future<void> _selectRoute(WidgetTester tester) async {
+  final selects = find.byType(DropdownButtonFormField<Locality>);
+  await tester.ensureVisible(selects.first);
+  await tester.tap(selects.first);
+  await tester.pumpAndSettle();
+  await tester.tap(find.text('Liberté 6 · Zone B').last);
+  await tester.pumpAndSettle();
+  await tester.ensureVisible(selects.last);
+  await tester.tap(selects.last);
+  await tester.pumpAndSettle();
+  await tester.tap(find.text('Almadies · Zone A').last);
+  await tester.pumpAndSettle();
+}
+
+Widget _material(Widget child) => MaterialApp(
+  theme: AppTheme.light,
+  home: Scaffold(body: child),
+);

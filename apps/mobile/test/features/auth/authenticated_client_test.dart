@@ -27,6 +27,34 @@ void main() {
     await client.dio.get<Object?>('/protected');
   });
 
+  test('a 403 expires the global session without attempting refresh', () async {
+    final storage = InMemoryTokenStorage();
+    await storage.writeTokens(accessToken: 'access', refreshToken: 'refresh');
+    var expired = false;
+    var refreshCalls = 0;
+    final publicDio = ApiClient.create(baseUrl: 'http://test');
+    publicDio.httpClientAdapter = QueueHttpAdapter((_) async {
+      refreshCalls++;
+      return jsonResponse({}, 500);
+    });
+    final client = AuthenticatedClient(
+      tokenStorage: storage,
+      authApi: AuthApi(publicDio),
+      baseUrl: 'http://test',
+    )..onSessionExpired = () => expired = true;
+    client.dio.httpClientAdapter = QueueHttpAdapter(
+      (_) async => jsonResponse({'message': 'Compte suspendu'}, 403),
+    );
+
+    await expectLater(
+      client.dio.get<Object?>('/deliveries/me'),
+      throwsA(isA<DioException>()),
+    );
+    expect(expired, isTrue);
+    expect(refreshCalls, 0);
+    expect(await storage.readAccessToken(), isNull);
+  });
+
   test('rotates tokens and retries once after a 401', () async {
     final storage = InMemoryTokenStorage();
     await storage.writeTokens(

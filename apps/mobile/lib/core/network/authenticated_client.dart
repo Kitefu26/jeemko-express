@@ -48,6 +48,11 @@ final class AuthenticatedClient {
     DioException error,
     ErrorInterceptorHandler handler,
   ) async {
+    if (error.response?.statusCode == 403) {
+      await _expireSession();
+      handler.next(error);
+      return;
+    }
     if (error.response?.statusCode != 401 ||
         error.requestOptions.extra[_retriedKey] == true) {
       handler.next(error);

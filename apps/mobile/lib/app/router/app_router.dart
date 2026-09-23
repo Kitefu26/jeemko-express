@@ -4,6 +4,7 @@ import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:go_router/go_router.dart';
 
 import '../../core/constants/app_routes.dart';
+import '../../core/widgets/app_layout.dart';
 import '../../features/auth/domain/auth_state.dart';
 import '../../features/auth/domain/app_user.dart';
 import '../../features/auth/presentation/admin_unsupported_screen.dart';
@@ -13,6 +14,11 @@ import '../../features/auth/presentation/register_screen.dart';
 import '../../features/auth/presentation/session_splash_screen.dart';
 import '../../features/auth/presentation/welcome_screen.dart';
 import '../../features/client/presentation/client_shell.dart';
+import '../../features/deliveries/presentation/client_home_screen.dart';
+import '../../features/deliveries/presentation/deliveries_list_screen.dart';
+import '../../features/deliveries/presentation/delivery_detail_screen.dart';
+import '../../features/deliveries/presentation/delivery_success_screen.dart';
+import '../../features/deliveries/presentation/new_delivery_screen.dart';
 import '../../features/driver/presentation/driver_shell.dart';
 
 final appRouterProvider = Provider<GoRouter>((ref) {
@@ -112,8 +118,47 @@ final class _RouterRefreshNotifier extends ChangeNotifier {
 }
 
 final _clientRoutes = <RouteBase>[
-  _clientRoute(AppRoutes.clientHome, 0, 'Accueil'),
-  _clientRoute(AppRoutes.clientDeliveries, 1, 'Livraisons'),
+  GoRoute(
+    path: AppRoutes.clientHome,
+    builder: (context, state) => const ClientShell(
+      currentIndex: 0,
+      title: 'Accueil',
+      child: ClientHomeScreen(),
+    ),
+  ),
+  GoRoute(
+    path: AppRoutes.clientNewDelivery,
+    builder: (context, state) => const MobileScaffold(
+      title: 'Nouvelle livraison',
+      showBackButton: true,
+      body: NewDeliveryScreen(),
+    ),
+  ),
+  GoRoute(
+    path: AppRoutes.clientDeliverySuccess,
+    redirect: (context, state) =>
+        state.extra is DeliverySuccessData ? null : AppRoutes.clientHome,
+    builder: (context, state) => MobileScaffold(
+      title: 'Confirmation',
+      body: DeliverySuccessScreen(data: state.extra! as DeliverySuccessData),
+    ),
+  ),
+  GoRoute(
+    path: '${AppRoutes.clientDeliveries}/:id',
+    builder: (context, state) => MobileScaffold(
+      title: 'Détail de la livraison',
+      showBackButton: true,
+      body: DeliveryDetailScreen(deliveryId: state.pathParameters['id']!),
+    ),
+  ),
+  GoRoute(
+    path: AppRoutes.clientDeliveries,
+    builder: (context, state) => const ClientShell(
+      currentIndex: 1,
+      title: 'Mes livraisons',
+      child: DeliveriesListScreen(),
+    ),
+  ),
   _clientRoute(AppRoutes.clientNotifications, 2, 'Notifications'),
   _clientRoute(AppRoutes.clientProfile, 3, 'Profil'),
 ];

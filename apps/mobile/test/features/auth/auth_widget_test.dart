@@ -9,6 +9,7 @@ import 'package:jeemko_express/core/storage/secure_token_storage.dart';
 import 'package:jeemko_express/core/storage/token_storage.dart';
 import 'package:jeemko_express/features/auth/domain/app_user.dart';
 import 'package:jeemko_express/features/auth/domain/auth_state.dart';
+import 'package:jeemko_express/features/deliveries/data/deliveries_api.dart';
 
 import '../../helpers/queue_http_adapter.dart';
 
@@ -161,7 +162,12 @@ void main() {
         initialLocation: entry.$2,
         readAuthState: () => entry.$1,
       );
-      await tester.pumpWidget(ProviderScope(child: JeemkoApp(router: router)));
+      await tester.pumpWidget(
+        ProviderScope(
+          overrides: [deliveriesProvider.overrideWith((ref) async => const [])],
+          child: JeemkoApp(router: router),
+        ),
+      );
       await tester.pumpAndSettle();
       expect(find.text(entry.$3), findsWidgets);
       router.dispose();

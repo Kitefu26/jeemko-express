@@ -1,0 +1,72 @@
+Map<String, Object?> localityJson({
+  String id = '20000000-0000-4000-8000-000000000001',
+  String name = 'Almadies',
+  String zoneId = '10000000-0000-4000-8000-000000000001',
+  String zoneName = 'Zone A',
+}) => {
+  'id': id,
+  'zoneId': zoneId,
+  'name': name,
+  'isActive': true,
+  'createdAt': '2026-09-23T00:00:00.000Z',
+  'updatedAt': '2026-09-23T00:00:00.000Z',
+  'zone': {'id': zoneId, 'name': zoneName},
+};
+
+Map<String, Object?> quoteJson({
+  String pickupId = '20000000-0000-4000-8000-000000000002',
+  String pickup = 'Liberté 6',
+  String deliveryId = '20000000-0000-4000-8000-000000000001',
+  String delivery = 'Almadies',
+  num price = 2000,
+}) => {
+  'pickup': {
+    'localityId': pickupId,
+    'locality': pickup,
+    'zoneId': '10000000-0000-4000-8000-000000000002',
+    'zone': 'Zone B',
+  },
+  'delivery': {
+    'localityId': deliveryId,
+    'locality': delivery,
+    'zoneId': '10000000-0000-4000-8000-000000000001',
+    'zone': 'Zone A',
+  },
+  'price': price,
+  'currency': 'XOF',
+};
+
+Map<String, Object?> deliveryJson({
+  String id = '40000000-0000-4000-8000-000000000001',
+  String status = 'PENDING',
+  String price = '2000.00',
+}) => {
+  'id': id,
+  'trackingNumber': 'JEX-20260923-ABCDEF123456',
+  'customerId': '30000000-0000-4000-8000-000000000001',
+  'driverId': null,
+  'pickupLocalityId': '20000000-0000-4000-8000-000000000002',
+  'pickupAddress': 'Liberté 6 Extension',
+  'pickupLatitude': '14.716677',
+  'pickupLongitude': '-17.467686',
+  'deliveryLocalityId': '20000000-0000-4000-8000-000000000001',
+  'deliveryAddress': 'Route des Almadies',
+  'deliveryLatitude': '14.744927',
+  'deliveryLongitude': '-17.525482',
+  'recipientName': 'Awa Ndiaye',
+  'recipientPhone': '+221770000000',
+  'packageType': 'Documents',
+  'packageDescription': null,
+  'packageWeight': null,
+  'distanceKm': null,
+  'estimatedDurationMinutes': null,
+  'price': price,
+  'status': status,
+  'customerNotes': null,
+  'createdAt': '2026-09-23T00:00:00.000Z',
+  'updatedAt': '2026-09-23T00:00:00.000Z',
+  'assignedAt': null,
+  'pickedUpAt': null,
+  'deliveredAt': null,
+  'cancelledAt': null,
+};

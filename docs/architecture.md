@@ -34,6 +34,18 @@
 - Aucune intégration Flutter Deliveries, Zones, Pricing, Notifications métier, GPS, Socket.IO, Maps ou push mobile n'est active dans cette phase.
 - Les éléments exclusivement visuels de la maquette — carte fictive, ETA fictif, simulation de livraison et statistiques Admin — ne sont pas portés comme fonctionnalités mobiles.
 
+## Application mobile Flutter — Client Phase 3A
+
+- Le Client Home et l'onglet Livraisons utilisent `GET /deliveries/me` et présentent les états loading, empty, error et success avec rafraîchissement manuel.
+- Le formulaire de création charge les localités actives via `GET /zones/localities`. Le client sélectionne des localités, jamais directement des zones.
+- Quand les deux localités sont sélectionnées, Flutter demande un devis à `GET /pricing/quote`. Tout changement de localité invalide immédiatement le devis affiché et un identifiant de requête empêche une réponse obsolète de remplacer le dernier trajet choisi.
+- Flutter ne contient aucune matrice tarifaire et ne calcule jamais le prix. Le devis est informatif ; `POST /deliveries` n'envoie aucun prix et la livraison retournée par le backend constitue l'autorité finale.
+- `POST /deliveries` n'envoie pas les champs serveur-only `price`, `status`, `customerId`, `driverId` ou `trackingNumber`.
+- Après création, l'application affiche la confirmation avec le tracking number, le statut et le prix retournés par le serveur, puis invalide les providers de liste et de détail.
+- `GET /deliveries/:id` alimente le détail Client avec les seules données réellement disponibles. Aucun driver, ETA ou carte n'est inventé.
+- Les neuf statuts backend sont parsés strictement et leur libellé/style UI est centralisé. Les prix XOF et les dates disposent également de formatters centralisés.
+- Les appels de livraison réutilisent le client Dio authentifié de la Phase 2. Un `403` invalide globalement la session au même titre qu'un compte devenu suspendu ou désactivé, sans logique Auth dupliquée dans la feature.
+
 ### Authentification
 
 - Authentification par numéro de téléphone + mot de passe
@@ -337,6 +349,7 @@ Implémentés :
 - `TrackingModule` — Phase 1
 - `TrackingModule` — Phase 2 Redis + WebSocket
 - Authentification mobile Flutter — Phase 2
+- Application mobile Flutter — Client Phase 3A : accueil, devis, création, liste et détail des livraisons
 
 Prochaine étape :
 

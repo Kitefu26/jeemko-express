@@ -9,6 +9,9 @@ abstract final class AppRoutes {
   static const clientDeliveries = '/client/deliveries';
   static const clientNotifications = '/client/notifications';
   static const clientProfile = '/client/profile';
+  static const clientNewDelivery = '/client/deliveries/new';
+  static const clientDeliverySuccess = '/client/deliveries/success';
+  static String clientDeliveryDetail(String id) => '/client/deliveries/$id';
 
   static const driverCourses = '/driver/courses';
   static const driverActive = '/driver/active';

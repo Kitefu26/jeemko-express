@@ -2,7 +2,7 @@
 
 Fondation Flutter commune aux expériences **Client** et **Livreur**. L'administration reste dans `apps/admin` et ne fait pas partie de cette application.
 
-Cette phase fournit le design system, la navigation, le client HTTP, le stockage sécurisé et des écrans structurants. Elle ne connecte pas encore l'authentification ni les fonctionnalités métier au backend.
+L'application fournit le design system, la navigation, l'authentification réelle et le premier workflow métier Client connecté au backend.
 
 ## Prérequis
 
@@ -52,11 +52,14 @@ lib/
 ├── features/
 │   ├── auth/          # API, repository, session Riverpod et écrans Auth
 │   ├── client/        # shell Client
+│   ├── deliveries/    # création, liste et détail des livraisons Client
+│   ├── locations/     # localités actives fournies par ZonesModule
+│   ├── pricing/       # devis tarifaire fourni par PricingModule
 │   └── driver/        # shell Livreur
 └── main.dart
 ```
 
-L'organisation est feature-first et volontairement pragmatique. Les dossiers `deliveries`, `notifications` et `tracking` seront ajoutés quand leurs intégrations commenceront, afin de ne pas créer de couches vides.
+L'organisation est feature-first et volontairement pragmatique. Les fonctionnalités futures ne créent pas de couches vides avant leur intégration.
 
 ## Choix techniques
 
@@ -83,7 +86,7 @@ Les modèles `AppUser`, `UserRole`, `UserStatus` et `AuthSession` parsèrent str
 ## Routes disponibles
 
 - `/welcome`, `/login`, `/register` ;
-- `/client/home`, `/client/deliveries`, `/client/notifications`, `/client/profile` ;
+- `/client/home`, `/client/deliveries`, `/client/deliveries/new`, `/client/deliveries/:id`, `/client/notifications`, `/client/profile` ;
 - `/driver/courses`, `/driver/active`, `/driver/notifications`, `/driver/profile` ;
 - `/dev/client`, `/dev/driver` : raccourcis disponibles uniquement dans les builds de développement ; ils sont absents des builds de production.
 
@@ -96,6 +99,16 @@ flutter test
 flutter build apk --debug --dart-define=API_BASE_URL=http://10.0.2.2:3000
 ```
 
-## Périmètre de cette phase
+## Livraisons Client — Phase 3A
 
-L'authentification réelle est connectée. Les livraisons, zones, tarifs, notifications métier, GPS, Socket.IO et Maps ne sont pas encore connectés dans Flutter. La carte fictive, l'ETA « 12 min », la simulation de livraison et les statistiques Admin de la maquette ne sont pas portés dans Flutter.
+- `GET /zones/localities` alimente les sélecteurs de localités actives ; l'utilisateur ne choisit jamais directement une zone.
+- `GET /pricing/quote` fournit le devis après sélection du départ et de la destination. Un changement de localité invalide immédiatement le devis précédent et les réponses obsolètes sont ignorées.
+- `POST /deliveries` crée la livraison avec le JWT Client. Flutter n'envoie jamais `price`, `status`, `customerId`, `driverId` ou `trackingNumber`.
+- Le devis affiché est informatif : le backend recalcule le prix et la valeur retournée dans la livraison créée fait autorité.
+- `GET /deliveries/me` alimente l'accueil et la liste Client ; `GET /deliveries/:id` alimente le détail.
+- Le prix est formaté en XOF et les dates sont formatées pour l'affichage par des utilitaires centralisés.
+- L'accueil et la liste proposent le pull-to-refresh et leurs providers sont invalidés après une création réussie.
+
+## Périmètre actuel
+
+L'authentification et le workflow Client de création/consultation des livraisons sont connectés. Les fonctionnalités Livreur, notifications métier, GPS, Socket.IO et Maps ne sont pas encore connectées dans Flutter. La carte fictive, l'ETA « 12 min », la simulation de livraison et les statistiques Admin de la maquette ne sont pas portés dans Flutter.
