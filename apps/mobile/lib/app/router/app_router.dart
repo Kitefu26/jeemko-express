@@ -20,6 +20,10 @@ import '../../features/deliveries/presentation/delivery_detail_screen.dart';
 import '../../features/deliveries/presentation/delivery_success_screen.dart';
 import '../../features/deliveries/presentation/new_delivery_screen.dart';
 import '../../features/driver/presentation/driver_shell.dart';
+import '../../features/driver/presentation/driver_active_screen.dart';
+import '../../features/driver/presentation/driver_courses_screen.dart';
+import '../../features/driver/presentation/driver_delivery_detail_screen.dart';
+import '../../features/driver/presentation/driver_profile_screen.dart';
 
 final appRouterProvider = Provider<GoRouter>((ref) {
   final refresh = _RouterRefreshNotifier();
@@ -164,10 +168,39 @@ final _clientRoutes = <RouteBase>[
 ];
 
 final _driverRoutes = <RouteBase>[
-  _driverRoute(AppRoutes.driverCourses, 0, 'Courses'),
-  _driverRoute(AppRoutes.driverActive, 1, 'Course active'),
+  GoRoute(
+    path: AppRoutes.driverCourses,
+    builder: (context, state) => const DriverShell(
+      currentIndex: 0,
+      title: 'Courses',
+      child: DriverCoursesScreen(),
+    ),
+  ),
+  GoRoute(
+    path: '/driver/deliveries/:id',
+    builder: (context, state) => MobileScaffold(
+      title: 'Détail de la course',
+      showBackButton: true,
+      body: DriverDeliveryDetailScreen(deliveryId: state.pathParameters['id']!),
+    ),
+  ),
+  GoRoute(
+    path: AppRoutes.driverActive,
+    builder: (context, state) => const DriverShell(
+      currentIndex: 1,
+      title: 'Course active',
+      child: DriverActiveScreen(),
+    ),
+  ),
   _driverRoute(AppRoutes.driverNotifications, 2, 'Notifications'),
-  _driverRoute(AppRoutes.driverProfile, 3, 'Profil'),
+  GoRoute(
+    path: AppRoutes.driverProfile,
+    builder: (context, state) => const DriverShell(
+      currentIndex: 3,
+      title: 'Profil',
+      child: DriverProfileScreen(),
+    ),
+  ),
 ];
 
 GoRoute _clientRoute(String path, int index, String title) => GoRoute(

@@ -1,0 +1,46 @@
+Map<String, Object?> driverProfileJson({String availability = 'AVAILABLE'}) => {
+  'id': '50000000-0000-4000-8000-000000000001',
+  'userId': '30000000-0000-4000-8000-000000000002',
+  'firstName': 'Moussa',
+  'lastName': 'Diop',
+  'phone': '770000002',
+  'vehicleType': 'MOTO',
+  'vehicleRegistration': 'DK-1234-AA',
+  'availability': availability,
+};
+
+Map<String, Object?> driverDeliveryJson({
+  String id = '40000000-0000-4000-8000-000000000001',
+  String status = 'ASSIGNED',
+  String? assignedAt = '2026-09-23T08:00:00.000Z',
+  String? pickedUpAt,
+  String? deliveredAt,
+}) => {
+  'id': id,
+  'trackingNumber': 'JEX-20260923-ABCDEF123456',
+  'status': status,
+  'pickupLocality': {
+    'id': '20000000-0000-4000-8000-000000000002',
+    'name': 'Liberté 6',
+  },
+  'pickupAddress': 'Liberté 6 Extension',
+  'pickupLatitude': '14.716677',
+  'pickupLongitude': '-17.467686',
+  'deliveryLocality': {
+    'id': '20000000-0000-4000-8000-000000000001',
+    'name': 'Almadies',
+  },
+  'deliveryAddress': 'Route des Almadies',
+  'deliveryLatitude': '14.744927',
+  'deliveryLongitude': '-17.525482',
+  'recipientName': 'Awa Ndiaye',
+  'recipientPhone': '+221770000000',
+  'packageType': 'Documents',
+  'packageDescription': 'Contrat signé',
+  'packageWeight': '1.25',
+  'customerNotes': 'Appeler à l’arrivée',
+  'assignedAt': assignedAt,
+  'pickedUpAt': pickedUpAt,
+  'deliveredAt': deliveredAt,
+  'createdAt': '2026-09-23T07:30:00.000Z',
+};

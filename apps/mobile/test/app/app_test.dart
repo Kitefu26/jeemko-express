@@ -8,6 +8,7 @@ import 'package:jeemko_express/app/theme/app_colors.dart';
 import 'package:jeemko_express/core/constants/app_routes.dart';
 import 'package:jeemko_express/core/storage/secure_token_storage.dart';
 import 'package:jeemko_express/core/storage/token_storage.dart';
+import 'package:jeemko_express/features/driver/data/driver_api.dart';
 
 void main() {
   Future<GoRouter> pumpApp(
@@ -20,6 +21,7 @@ void main() {
       ProviderScope(
         overrides: [
           tokenStorageProvider.overrideWithValue(InMemoryTokenStorage()),
+          driverDeliveriesProvider.overrideWith((_) async => []),
         ],
         child: JeemkoApp(router: router),
       ),
@@ -110,6 +112,7 @@ void main() {
         ProviderScope(
           overrides: [
             tokenStorageProvider.overrideWithValue(InMemoryTokenStorage()),
+            driverDeliveriesProvider.overrideWith((_) async => []),
           ],
           child: JeemkoApp(router: router),
         ),

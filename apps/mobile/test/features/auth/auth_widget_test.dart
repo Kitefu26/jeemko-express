@@ -10,6 +10,7 @@ import 'package:jeemko_express/core/storage/token_storage.dart';
 import 'package:jeemko_express/features/auth/domain/app_user.dart';
 import 'package:jeemko_express/features/auth/domain/auth_state.dart';
 import 'package:jeemko_express/features/deliveries/data/deliveries_api.dart';
+import 'package:jeemko_express/features/driver/data/driver_api.dart';
 
 import '../../helpers/queue_http_adapter.dart';
 
@@ -164,7 +165,10 @@ void main() {
       );
       await tester.pumpWidget(
         ProviderScope(
-          overrides: [deliveriesProvider.overrideWith((ref) async => const [])],
+          overrides: [
+            deliveriesProvider.overrideWith((ref) async => const []),
+            driverDeliveriesProvider.overrideWith((ref) async => const []),
+          ],
           child: JeemkoApp(router: router),
         ),
       );

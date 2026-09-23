@@ -57,6 +57,16 @@
 - La règle `canTrackDelivery()` est centralisée et correspond au TrackingModule : seuls `ACCEPTED`, `PICKED_UP` et `IN_TRANSIT` sont trackables. Elle prépare une phase future sans afficher de CTA ou de carte fictive.
 - Aucun GPS, Maps, Socket.IO ou endpoint Notifications n'est connecté dans Flutter pendant cette phase.
 
+## Application mobile Flutter — Driver Phase 4
+
+- Le profil Livreur est chargé par `GET /drivers/me`. `PATCH /drivers/me/availability` permet uniquement les choix manuels `OFFLINE` et `AVAILABLE` ; `BUSY` reste backend-only.
+- `GET /drivers/deliveries` alimente la liste des affectations et `GET /drivers/deliveries/:deliveryId` leur détail. Flutter affiche uniquement les champs réellement exposés ; notamment, le contrat Driver actuel ne contient pas le prix.
+- La course active correspond exclusivement à une livraison `ACCEPTED`, `PICKED_UP` ou `IN_TRANSIT`. En l'absence de livraison dans ces statuts, aucun contenu fictif n'est affiché.
+- Les actions UI suivent strictement le workflow backend : acceptation ou refus sur `ASSIGNED`, récupération sur `ACCEPTED`, départ sur `PICKED_UP`, livraison sur `IN_TRANSIT`, et aucune action après `DELIVERED`.
+- L'acceptation passe le Livreur de `AVAILABLE` à `BUSY`. Un refus conserve `AVAILABLE`, retire l'affectation et remet la livraison à `PENDING`. La livraison terminée repasse automatiquement le Livreur à `AVAILABLE`.
+- Chaque transition rafraîchit le profil, les courses, la course active et le détail. Les doubles soumissions sont bloquées ; un conflit `409` invalide les données périmées avant d'informer l'utilisateur.
+- Cette phase ne connecte aucun GPS, Maps, Socket.IO, Redis ou endpoint Notifications dans Flutter.
+
 ### Authentification
 
 - Authentification par numéro de téléphone + mot de passe
@@ -362,6 +372,7 @@ Implémentés :
 - Authentification mobile Flutter — Phase 2
 - Application mobile Flutter — Client Phase 3A : accueil, devis, création, liste et détail des livraisons
 - Application mobile Flutter — Client Phase 3B : détail enrichi, progression et rafraîchissement manuel
+- Application mobile Flutter — Driver Phase 4 : disponibilité, courses affectées et workflow opérationnel complet
 
 Prochaine étape :
 

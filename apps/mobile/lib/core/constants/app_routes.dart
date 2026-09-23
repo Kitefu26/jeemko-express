@@ -17,6 +17,7 @@ abstract final class AppRoutes {
   static const driverActive = '/driver/active';
   static const driverNotifications = '/driver/notifications';
   static const driverProfile = '/driver/profile';
+  static String driverDeliveryDetail(String id) => '/driver/deliveries/$id';
 
   // Development-only entry points: no session is persisted or simulated.
   static const devClient = '/dev/client';

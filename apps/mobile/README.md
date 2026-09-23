@@ -121,6 +121,17 @@ flutter build apk --debug --dart-define=API_BASE_URL=http://10.0.2.2:3000
 - Le numéro de suivi peut être copié sans dépendance supplémentaire. Flutter ne le génère jamais.
 - `canTrackDelivery()` reflète le contrat backend (`ACCEPTED`, `PICKED_UP`, `IN_TRANSIT`) pour une intégration future. Aucun écran GPS, Maps ou Socket.IO n'est encore exposé.
 
+## Workflow Livreur — Phase 4
+
+- `GET /drivers/me` alimente le profil et la disponibilité réelle `OFFLINE`, `AVAILABLE` ou `BUSY`.
+- Le Livreur peut choisir manuellement uniquement `OFFLINE` ou `AVAILABLE` avec `PATCH /drivers/me/availability`. `BUSY` est contrôlé exclusivement par le backend pendant une course acceptée.
+- `GET /drivers/deliveries` alimente la liste des courses réellement affectées, avec loading, empty, error, retry et pull-to-refresh. Le contrat Driver ne renvoie actuellement aucun prix ; Flutter n'en invente pas.
+- `GET /drivers/deliveries/:deliveryId` alimente le détail avec le tracking, le trajet, les adresses, le destinataire, le colis, les notes et les timestamps disponibles.
+- Une seule action métier principale est proposée selon le statut : `ASSIGNED → ACCEPTED`, `ACCEPTED → PICKED_UP`, `PICKED_UP → IN_TRANSIT`, puis `IN_TRANSIT → DELIVERED`. Le refus secondaire existe uniquement pour `ASSIGNED`.
+- Toutes les transitions invalident le profil, la liste, la course active et le détail. Les soumissions concurrentes sont bloquées et un `409` provoque un rafraîchissement avec un message explicite.
+- Après acceptation, le backend passe le Livreur à `BUSY`. Après refus il reste `AVAILABLE`, et après livraison il repasse automatiquement à `AVAILABLE`.
+- La course active est dérivée exclusivement des statuts `ACCEPTED`, `PICKED_UP` et `IN_TRANSIT`. Aucun GPS, Maps, Socket.IO ou polling n'est intégré dans cette phase.
+
 ## Périmètre actuel
 
-L'authentification et le workflow Client de création/consultation des livraisons sont connectés. Les fonctionnalités Livreur, notifications métier, GPS, Socket.IO et Maps ne sont pas encore connectées dans Flutter. La carte fictive, l'ETA « 12 min », la simulation de livraison et les statistiques Admin de la maquette ne sont pas portés dans Flutter.
+L'authentification, le workflow Client de création/consultation et le workflow opérationnel Livreur sont connectés. Les notifications métier, GPS, Socket.IO et Maps ne sont pas encore connectés dans Flutter. La carte fictive, l'ETA « 12 min », la simulation de livraison et les statistiques Admin de la maquette ne sont pas portés dans Flutter.
