@@ -1,6 +1,5 @@
 import { UnauthorizedException } from '@nestjs/common';
 
-import type { AuthenticatedUser } from './interfaces/authenticated-request.interface.js';
 import { UserRole } from '../users/entities/user.entity.js';
 
 export interface AccessTokenPayload {
@@ -11,9 +10,15 @@ export interface AccessTokenPayload {
   exp?: number;
 }
 
+export interface AccessTokenIdentity {
+  id: string;
+  phone: string;
+  role: UserRole;
+}
+
 export function toAuthenticatedUser(
   payload: AccessTokenPayload,
-): AuthenticatedUser {
+): AccessTokenIdentity {
   if (
     typeof payload.sub !== 'string' ||
     typeof payload.phone !== 'string' ||

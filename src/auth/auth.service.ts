@@ -5,6 +5,7 @@ import {
   UnauthorizedException,
 } from '@nestjs/common';
 import * as argon2 from 'argon2';
+import { randomUUID } from 'node:crypto';
 
 import { JwtService } from '@nestjs/jwt';
 import { InjectRepository } from '@nestjs/typeorm';
@@ -20,6 +21,7 @@ import {
   toAuthenticatedUser,
 } from './access-token-payload.js';
 import type { AuthenticatedUser } from './interfaces/authenticated-request.interface.js';
+import { type User, UserStatus } from '../users/entities/user.entity.js';
 
 @Injectable()
 export class AuthService {
@@ -37,6 +39,8 @@ export class AuthService {
       throw new UnauthorizedException('Access token invalide ou expiré');
     }
 
+    let userId: string;
+
     try {
       const payload = await this.jwtService.verifyAsync<AccessTokenPayload>(
         token,
@@ -45,10 +49,12 @@ export class AuthService {
         },
       );
 
-      return toAuthenticatedUser(payload);
+      userId = toAuthenticatedUser(payload).id;
     } catch {
       throw new UnauthorizedException('Access token invalide ou expiré');
     }
+
+    return this.findActiveUser(userId);
   }
 
   async register(dto: RegisterDto) {
@@ -105,6 +111,8 @@ export class AuthService {
       throw new UnauthorizedException('Identifiants incorrects');
     }
 
+    this.assertActive(user);
+
     // 3. Générer Access Token + Refresh Token
     const tokens = await this.generateTokens({
       id: user.id,
@@ -132,15 +140,7 @@ export class AuthService {
 
     // 8. Retourner l'utilisateur et les tokens
     return {
-      user: {
-        id: user.id,
-        firstName: user.firstName,
-        lastName: user.lastName,
-        phone: user.phone,
-        email: user.email,
-        role: user.role,
-        status: user.status,
-      },
+      user: this.toAuthenticatedUser(user),
 
       accessToken: tokens.accessToken,
       refreshToken: tokens.refreshToken,
@@ -169,10 +169,13 @@ export class AuthService {
       expiresIn: '15m',
     });
 
-    const refreshToken = await this.jwtService.signAsync(payload, {
-      secret: refreshSecret,
-      expiresIn: '7d',
-    });
+    const refreshToken = await this.jwtService.signAsync(
+      { ...payload, jti: randomUUID() },
+      {
+        secret: refreshSecret,
+        expiresIn: '7d',
+      },
+    );
 
     return {
       accessToken,
@@ -223,16 +226,19 @@ export class AuthService {
       throw new ForbiddenException('Refresh token révoqué ou inconnu');
     }
 
-    // Rotation : l'ancien refresh token devient inutilisable.
-    currentToken.revokedAt = new Date();
-
-    await this.refreshTokensRepository.save(currentToken);
-
     const user = await this.usersService.findById(payload.sub);
 
     if (!user) {
       throw new UnauthorizedException('Utilisateur introuvable');
     }
+
+    this.assertActive(user);
+
+    // Rotation : l'ancien refresh token devient inutilisable seulement
+    // après avoir confirmé que le compte est toujours autorisé.
+    currentToken.revokedAt = new Date();
+
+    await this.refreshTokensRepository.save(currentToken);
 
     const tokens = await this.generateTokens({
       id: user.id,
@@ -280,5 +286,35 @@ export class AuthService {
     }
 
     throw new UnauthorizedException('Refresh token invalide');
+  }
+
+  async findActiveUser(userId: string): Promise<AuthenticatedUser> {
+    const user = await this.usersService.findById(userId);
+
+    if (!user) {
+      throw new UnauthorizedException('Utilisateur introuvable');
+    }
+
+    this.assertActive(user);
+    return this.toAuthenticatedUser(user);
+  }
+
+  private assertActive(user: User): void {
+    if (user.status !== UserStatus.ACTIVE) {
+      throw new ForbiddenException('Compte suspendu ou désactivé');
+    }
+  }
+
+  private toAuthenticatedUser(user: User): AuthenticatedUser {
+    return {
+      id: user.id,
+      firstName: user.firstName,
+      lastName: user.lastName,
+      phone: user.phone,
+      email: user.email,
+      role: user.role,
+      status: user.status,
+      createdAt: user.createdAt,
+    };
   }
 }
