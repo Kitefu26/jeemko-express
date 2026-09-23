@@ -53,6 +53,14 @@ final class AuthApi {
     return AuthTokens.fromJson(_json(response.data));
   }
 
+  Future<AppUser> me(String accessToken) async {
+    final response = await _dio.get<Object?>(
+      '/auth/me',
+      options: Options(headers: {'Authorization': 'Bearer $accessToken'}),
+    );
+    return AppUser.fromJson(_json(response.data));
+  }
+
   Future<void> logout({
     required String accessToken,
     required String refreshToken,

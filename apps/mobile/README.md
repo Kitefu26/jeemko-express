@@ -79,6 +79,7 @@ Les modèles `AppUser`, `UserRole`, `UserStatus` et `AuthSession` parsèrent str
 - Un seul refresh peut être exécuté à la fois : les requêtes concurrentes partagent la même future, ce qui protège la rotation du refresh token.
 - Après un refresh réussi, les deux nouveaux tokens sont sauvegardés et la requête initiale est rejouée une seule fois.
 - Un refresh impossible supprime la session locale et renvoie l'utilisateur vers l'authentification.
+- Un `403` ne déconnecte pas automatiquement l'utilisateur : l'application vérifie `/auth/me` une seule fois pour les requêtes concurrentes. Un refus de rôle ou métier conserve la session d'un compte `ACTIVE`, tandis qu'un compte `SUSPENDED` ou `DISABLED` provoque la suppression des tokens.
 - Le logout tente la révocation backend, mais supprime toujours la session locale si le serveur est inaccessible.
 - Les comptes `CLIENT` et `DRIVER` sont dirigés vers leurs shells respectifs. `ADMIN` reçoit un écran indiquant d'utiliser l'administration web.
 - Les comptes `SUSPENDED` ou `DISABLED` ne peuvent pas ouvrir ou restaurer une session.

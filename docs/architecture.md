@@ -44,7 +44,7 @@
 - Après création, l'application affiche la confirmation avec le tracking number, le statut et le prix retournés par le serveur, puis invalide les providers de liste et de détail.
 - `GET /deliveries/:id` alimente le détail Client avec les seules données réellement disponibles. Aucun driver, ETA ou carte n'est inventé.
 - Les neuf statuts backend sont parsés strictement et leur libellé/style UI est centralisé. Les prix XOF et les dates disposent également de formatters centralisés.
-- Les appels de livraison réutilisent le client Dio authentifié de la Phase 2. Un `403` invalide globalement la session au même titre qu'un compte devenu suspendu ou désactivé, sans logique Auth dupliquée dans la feature.
+- Les appels de livraison réutilisent le client Dio authentifié de la Phase 2. Un `403` métier ou de rôle déclenche une vérification single-flight de `/auth/me` : la session est conservée si le compte reste `ACTIVE`, et supprimée uniquement si le compte est devenu `SUSPENDED` ou `DISABLED`. Cette vérification utilise le client Auth hors de l'intercepteur protégé afin d'éviter toute boucle.
 
 ### Authentification
 
