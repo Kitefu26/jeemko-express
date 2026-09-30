@@ -3,8 +3,10 @@ import 'package:flutter/material.dart';
 import 'package:flutter/services.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:flutter_riverpod/misc.dart';
+import 'package:go_router/go_router.dart';
 
 import '../../../app/theme/app_colors.dart';
+import '../../../core/constants/app_routes.dart';
 import '../../../core/errors/api_exception.dart';
 import '../../../core/formatters/value_formatters.dart';
 import '../../../core/widgets/app_feedback.dart';
@@ -70,6 +72,16 @@ class _DeliveryDetailContent extends StatelessWidget {
       _TrackingHeader(delivery: delivery),
       const SizedBox(height: 14),
       _ProgressCard(status: delivery.status),
+      if (canTrackDelivery(delivery.status)) ...[
+        const SizedBox(height: 14),
+        FilledButton.icon(
+          key: const ValueKey('client-track-delivery'),
+          onPressed: () =>
+              context.push(AppRoutes.clientDeliveryTracking(delivery.id)),
+          icon: const Icon(Icons.location_on_rounded),
+          label: const Text('Suivre la livraison'),
+        ),
+      ],
       const SizedBox(height: 14),
       _SectionCard(
         title: 'Trajet',

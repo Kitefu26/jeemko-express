@@ -25,6 +25,7 @@ import '../../features/driver/presentation/driver_courses_screen.dart';
 import '../../features/driver/presentation/driver_delivery_detail_screen.dart';
 import '../../features/driver/presentation/driver_profile_screen.dart';
 import '../../features/notifications/presentation/notifications_screen.dart';
+import '../../features/tracking/presentation/client_tracking_screen.dart';
 
 final appRouterProvider = Provider<GoRouter>((ref) {
   final refresh = _RouterRefreshNotifier();
@@ -146,6 +147,14 @@ final _clientRoutes = <RouteBase>[
     builder: (context, state) => MobileScaffold(
       title: 'Confirmation',
       body: DeliverySuccessScreen(data: state.extra! as DeliverySuccessData),
+    ),
+  ),
+  GoRoute(
+    path: '${AppRoutes.clientDeliveries}/:id/tracking',
+    builder: (context, state) => MobileScaffold(
+      title: 'Suivi de la livraison',
+      showBackButton: true,
+      body: ClientTrackingScreen(deliveryId: state.pathParameters['id']!),
     ),
   ),
   GoRoute(

@@ -12,6 +12,8 @@ abstract final class AppRoutes {
   static const clientNewDelivery = '/client/deliveries/new';
   static const clientDeliverySuccess = '/client/deliveries/success';
   static String clientDeliveryDetail(String id) => '/client/deliveries/$id';
+  static String clientDeliveryTracking(String id) =>
+      '/client/deliveries/$id/tracking';
 
   static const driverCourses = '/driver/courses';
   static const driverActive = '/driver/active';

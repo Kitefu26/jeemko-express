@@ -87,6 +87,15 @@
 - L'interface expose les états utiles de permission, GPS, réseau et refus backend sans afficher les coordonnées brutes.
 - Cette phase ne couvre ni la localisation en arrière-plan, ni Maps, ni l'interface de tracking Client, ni un client Socket.IO Flutter.
 
+## Application mobile Flutter — Tracking Client Phase 6B
+
+- Le détail Client expose « Suivre la livraison » uniquement pour `ACCEPTED`, `PICKED_UP` et `IN_TRANSIT`, selon la règle partagée `canTrackDelivery()`.
+- L'écran de suivi consomme `GET /deliveries/:deliveryId/tracking` avec le client Dio authentifié et parse strictement `deliveryId`, `trackingNumber`, `status` et la `location` nullable.
+- La dernière position connue est affichée avec `flutter_map` et `latlong2` sur des tuiles OpenStreetMap. L'attribution reste visible et le `userAgentPackageName` identifie l'application ; aucune clé API propriétaire n'est requise.
+- Lorsque `location` vaut `null`, aucune carte ni position fictive n'est affichée. L'interface ne génère ni route, ni distance, ni ETA.
+- Le rafraîchissement est exclusivement manuel avec le bouton « Actualiser ». Cette phase n'introduit aucun timer, polling HTTP automatique, room ou connexion Socket.IO Flutter.
+- Un `409 Conflict` invalide les données du détail et affiche un état de suivi terminé ou indisponible. Les `401`/`403` restent gérés par l'infrastructure Auth globale et un `404` ne révèle aucune livraison appartenant à un autre Client.
+
 ### Authentification
 
 - Authentification par numéro de téléphone + mot de passe
@@ -396,7 +405,8 @@ Implémentés :
 - Application mobile Flutter — Phase 5 : notifications internes Client/Livreur, compteur non lu et navigation vers les livraisons
 - Application mobile Flutter — Phase 6A.1 : permissions et acquisition GPS du Livreur
 - Application mobile Flutter — Phase 6A.2 : publication authentifiée des positions du Livreur vers le backend
+- Application mobile Flutter — Phase 6B : carte Client de dernière position avec actualisation manuelle
 
 Prochaine étape :
 
-- À définir ; notifications push, interface de tracking Client, Maps et connexion Socket.IO Flutter ne sont pas encore implémentées
+- À définir ; notifications push et tracking Client temps réel par Socket.IO ne sont pas encore implémentés

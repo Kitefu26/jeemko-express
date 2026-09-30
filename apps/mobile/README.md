@@ -56,7 +56,7 @@ lib/
 │   ├── locations/     # localités actives fournies par ZonesModule
 │   ├── pricing/       # devis tarifaire fourni par PricingModule
 │   ├── driver/        # shell Livreur et acquisition de la position
-│   └── tracking/      # publication GPS authentifiée du Livreur
+│   └── tracking/      # publication Livreur et dernière position Client
 └── main.dart
 ```
 
@@ -152,6 +152,15 @@ flutter build apk --debug --dart-define=API_BASE_URL=http://10.0.2.2:3000
 - Une panne réseau est signalée sans file hors ligne ni rejeu de positions anciennes. Les erreurs d'autorisation suivent le traitement centralisé de la session authentifiée.
 - Cette phase ne contient ni collecte GPS en arrière-plan, ni Maps, ni affichage du tracking Client, ni connexion Socket.IO Flutter. Redis et la diffusion Socket.IO restent des responsabilités backend.
 
+## Carte de suivi Client — Phase 6B
+
+- Le CTA « Suivre la livraison » est disponible dans le détail Client uniquement pour les statuts `ACCEPTED`, `PICKED_UP` et `IN_TRANSIT`.
+- `GET /deliveries/:deliveryId/tracking` fournit le statut et la dernière position connue du Livreur. Le backend reste responsable de l'autorisation du Client propriétaire et masque les autres livraisons avec `404`.
+- La carte utilise `flutter_map`, `latlong2` et les tuiles OpenStreetMap avec une attribution visible et le user-agent de l'application. Aucune clé cartographique propriétaire n'est utilisée.
+- `location: null` masque la carte et affiche que la position n'est pas encore disponible. Aucune position, route, distance ou ETA n'est inventée.
+- Le bouton « Actualiser » recharge explicitement la dernière position. Aucun timer, polling automatique ou client Socket.IO n'est actif pendant cette phase.
+- Un `409` invalide le détail afin de récupérer le statut final et présente un état de fin propre sans être traité comme une erreur d'authentification.
+
 ## Périmètre actuel
 
-L'authentification, les workflows Client et Livreur, les notifications internes et la publication GPS du Livreur sont connectés. Pendant une course active, Flutter envoie la position vers `/tracking/location` ; le backend reste seul responsable du rattachement à la livraison, de la persistance et de la diffusion. Aucune localisation en arrière-plan, interface de tracking Client, connexion Socket.IO Flutter, Maps ou notification push n'est active. La carte fictive, l'ETA « 12 min », la simulation de livraison et les statistiques Admin de la maquette ne sont pas portés dans Flutter.
+L'authentification, les workflows Client et Livreur, les notifications internes, la publication GPS du Livreur et la carte de dernière position Client sont connectés. Pendant une course active, Flutter envoie la position vers `/tracking/location` ; le Client consulte explicitement `/deliveries/:deliveryId/tracking` et actualise manuellement la carte. Aucune localisation en arrière-plan, connexion Socket.IO Flutter, route cartographique, ETA réel ou notification push n'est active. L'ETA « 12 min », la simulation de livraison et les statistiques Admin fictives de la maquette ne sont pas portés dans Flutter.

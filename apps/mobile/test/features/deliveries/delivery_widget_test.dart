@@ -162,6 +162,37 @@ void main() {
     expect(find.text('Numéro de suivi copié'), findsOneWidget);
   });
 
+  for (final status in const ['ACCEPTED', 'PICKED_UP', 'IN_TRANSIT']) {
+    testWidgets('delivery detail shows tracking CTA for $status', (
+      tester,
+    ) async {
+      final delivery = Delivery.fromJson(deliveryJson(status: status));
+      await _pumpDetail(tester, (_) async => delivery);
+      await tester.pumpAndSettle();
+
+      expect(find.text('Suivre la livraison'), findsOneWidget);
+    });
+  }
+
+  for (final status in const [
+    'PENDING',
+    'CONFIRMED',
+    'ASSIGNED',
+    'DELIVERED',
+    'CANCELLED',
+    'FAILED',
+  ]) {
+    testWidgets('delivery detail hides tracking CTA for $status', (
+      tester,
+    ) async {
+      final delivery = Delivery.fromJson(deliveryJson(status: status));
+      await _pumpDetail(tester, (_) async => delivery);
+      await tester.pumpAndSettle();
+
+      expect(find.text('Suivre la livraison'), findsNothing);
+    });
+  }
+
   testWidgets('pull-to-refresh reloads detail with its latest status', (
     tester,
   ) async {
