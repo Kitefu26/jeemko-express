@@ -67,6 +67,16 @@
 - Chaque transition rafraîchit le profil, les courses, la course active et le détail. Les doubles soumissions sont bloquées ; un conflit `409` invalide les données périmées avant d'informer l'utilisateur.
 - Cette phase ne connecte aucun GPS, Maps, Socket.IO, Redis ou endpoint Notifications dans Flutter.
 
+## Application mobile Flutter — Notifications Phase 5
+
+- Un composant commun Client/Livreur consomme `GET /notifications` et le filtre serveur `GET /notifications?unread=true`, sans pagination ni nouveau tri côté Flutter.
+- Le compteur `GET /notifications/unread-count` alimente les badges des deux navigations. Les providers sont indexés par la session courante afin qu'un logout ou un changement d'utilisateur supprime toute donnée précédente.
+- Une notification est marquée lue par `PATCH /notifications/:notificationId/read`. `PATCH /notifications/read-all` marque toutes les notifications de l'utilisateur courant et remet le compteur à zéro.
+- Les six types métier supportés sont parsés explicitement. Un type futur inconnu conserve son texte serveur et reçoit une présentation neutre, sans faux mapping métier.
+- Un `deliveryId` ouvre le détail correspondant au rôle après vérification de l'accès backend. Un détail Livreur devenu inaccessible (`403`/`404`) ne provoque ni crash ni contournement des droits.
+- Le rafraîchissement intervient à l'ouverture, par pull-to-refresh et après les actions de lecture. Aucun polling agressif ni temps réel Notifications n'est actif.
+- Les notifications restent internes à l'application : aucun Firebase, FCM, APNs, push système ou permission de notification mobile n'est ajouté.
+
 ### Authentification
 
 - Authentification par numéro de téléphone + mot de passe
@@ -373,7 +383,8 @@ Implémentés :
 - Application mobile Flutter — Client Phase 3A : accueil, devis, création, liste et détail des livraisons
 - Application mobile Flutter — Client Phase 3B : détail enrichi, progression et rafraîchissement manuel
 - Application mobile Flutter — Driver Phase 4 : disponibilité, courses affectées et workflow opérationnel complet
+- Application mobile Flutter — Phase 5 : notifications internes Client/Livreur, compteur non lu et navigation vers les livraisons
 
 Prochaine étape :
 
-- À définir ; notifications push et applications frontend temps réel ne sont pas encore implémentées
+- À définir ; notifications push et interfaces mobiles de tracking temps réel ne sont pas encore implémentées

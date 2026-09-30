@@ -5,6 +5,7 @@ import 'package:go_router/go_router.dart';
 import '../../../core/constants/app_routes.dart';
 import '../../../core/widgets/app_layout.dart';
 import '../../auth/presentation/controllers/auth_controller.dart';
+import '../../notifications/presentation/notification_badge_icon.dart';
 
 class ClientShell extends StatelessWidget {
   const ClientShell({
@@ -45,8 +46,10 @@ class ClientShell extends StatelessWidget {
             label: 'Livraisons',
           ),
           NavigationDestination(
-            icon: Icon(Icons.notifications_outlined),
-            selectedIcon: Icon(Icons.notifications_rounded),
+            icon: NotificationBadgeIcon(icon: Icons.notifications_outlined),
+            selectedIcon: NotificationBadgeIcon(
+              icon: Icons.notifications_rounded,
+            ),
             label: 'Notifications',
           ),
           NavigationDestination(

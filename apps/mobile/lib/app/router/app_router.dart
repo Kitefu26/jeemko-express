@@ -24,6 +24,7 @@ import '../../features/driver/presentation/driver_active_screen.dart';
 import '../../features/driver/presentation/driver_courses_screen.dart';
 import '../../features/driver/presentation/driver_delivery_detail_screen.dart';
 import '../../features/driver/presentation/driver_profile_screen.dart';
+import '../../features/notifications/presentation/notifications_screen.dart';
 
 final appRouterProvider = Provider<GoRouter>((ref) {
   final refresh = _RouterRefreshNotifier();
@@ -163,7 +164,14 @@ final _clientRoutes = <RouteBase>[
       child: DeliveriesListScreen(),
     ),
   ),
-  _clientRoute(AppRoutes.clientNotifications, 2, 'Notifications'),
+  GoRoute(
+    path: AppRoutes.clientNotifications,
+    builder: (context, state) => const ClientShell(
+      currentIndex: 2,
+      title: 'Notifications',
+      child: NotificationsScreen(),
+    ),
+  ),
   _clientRoute(AppRoutes.clientProfile, 3, 'Profil'),
 ];
 
@@ -192,7 +200,14 @@ final _driverRoutes = <RouteBase>[
       child: DriverActiveScreen(),
     ),
   ),
-  _driverRoute(AppRoutes.driverNotifications, 2, 'Notifications'),
+  GoRoute(
+    path: AppRoutes.driverNotifications,
+    builder: (context, state) => const DriverShell(
+      currentIndex: 2,
+      title: 'Notifications',
+      child: NotificationsScreen(),
+    ),
+  ),
   GoRoute(
     path: AppRoutes.driverProfile,
     builder: (context, state) => const DriverShell(
@@ -209,14 +224,5 @@ GoRoute _clientRoute(String path, int index, String title) => GoRoute(
     currentIndex: index,
     title: title,
     child: ClientPlaceholder(section: title),
-  ),
-);
-
-GoRoute _driverRoute(String path, int index, String title) => GoRoute(
-  path: path,
-  builder: (context, state) => DriverShell(
-    currentIndex: index,
-    title: title,
-    child: DriverPlaceholder(section: title),
   ),
 );

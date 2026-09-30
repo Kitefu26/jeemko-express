@@ -11,6 +11,7 @@ import 'package:jeemko_express/features/auth/domain/app_user.dart';
 import 'package:jeemko_express/features/auth/domain/auth_state.dart';
 import 'package:jeemko_express/features/deliveries/data/deliveries_api.dart';
 import 'package:jeemko_express/features/driver/data/driver_api.dart';
+import 'package:jeemko_express/features/notifications/data/notifications_api.dart';
 
 import '../../helpers/queue_http_adapter.dart';
 
@@ -23,6 +24,7 @@ void main() {
         overrides: [
           dioProvider.overrideWithValue(dio),
           tokenStorageProvider.overrideWithValue(InMemoryTokenStorage()),
+          unreadNotificationsCountProvider.overrideWith((_) async => 0),
         ],
         child: const JeemkoApp(),
       ),

@@ -132,6 +132,15 @@ flutter build apk --debug --dart-define=API_BASE_URL=http://10.0.2.2:3000
 - Après acceptation, le backend passe le Livreur à `BUSY`. Après refus il reste `AVAILABLE`, et après livraison il repasse automatiquement à `AVAILABLE`.
 - La course active est dérivée exclusivement des statuts `ACCEPTED`, `PICKED_UP` et `IN_TRANSIT`. Aucun GPS, Maps, Socket.IO ou polling n'est intégré dans cette phase.
 
+## Notifications internes — Phase 5
+
+- `GET /notifications` alimente un écran commun aux rôles Client et Livreur. Le filtre « Non lues » interroge explicitement `GET /notifications?unread=true` et conserve l'ordre serveur, du plus récent au plus ancien.
+- `GET /notifications/unread-count` alimente le badge des navigations Client et Livreur. `0` masque le badge, les valeurs de `1` à `99` sont exactes et les valeurs supérieures sont affichées `99+`.
+- L'ouverture d'une notification non lue appelle `PATCH /notifications/:notificationId/read`. L'action « Tout marquer comme lu » appelle `PATCH /notifications/read-all` et est protégée contre les doubles soumissions.
+- Lorsqu'un `deliveryId` est présent, l'application vérifie l'accès puis ouvre le détail Client ou Livreur selon la session. Une ancienne notification Livreur devenue inaccessible reste sur l'écran Notifications et affiche un message clair.
+- Les providers dépendent de l'identifiant de la session authentifiée : logout et changement de compte réinitialisent la liste et le compteur, sans filtrage de sécurité côté Flutter.
+- Ces notifications sont internes et persistantes. Il n'existe volontairement aucun Firebase, FCM, APNs, push système, polling agressif ou Socket.IO Notifications. Les données sont rechargées à l'ouverture, après lecture et par pull-to-refresh.
+
 ## Périmètre actuel
 
-L'authentification, le workflow Client de création/consultation et le workflow opérationnel Livreur sont connectés. Les notifications métier, GPS, Socket.IO et Maps ne sont pas encore connectés dans Flutter. La carte fictive, l'ETA « 12 min », la simulation de livraison et les statistiques Admin de la maquette ne sont pas portés dans Flutter.
+L'authentification, les workflows Client et Livreur ainsi que les notifications internes sont connectés. Les notifications push, GPS, Socket.IO et Maps ne sont pas connectés dans Flutter. La carte fictive, l'ETA « 12 min », la simulation de livraison et les statistiques Admin de la maquette ne sont pas portés dans Flutter.
