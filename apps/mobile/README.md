@@ -67,6 +67,7 @@ L'organisation est feature-first et volontairement pragmatique. Les fonctionnali
 - **Routing :** `go_router` ;
 - **HTTP :** `dio`, avec Bearer automatique, refresh contrôlé et rejeu unique des requêtes ayant reçu `401` ;
 - **Stockage :** `flutter_secure_storage` derrière `TokenStorage` ; aucun JWT dans `SharedPreferences` ;
+- **Localisation :** `geolocator`, encapsulé derrière `LocationService` afin de conserver les widgets et tests indépendants du plugin ;
 - **UI :** thème et composants traduits de `docs/design/design-system.md`.
 
 Les modèles `AppUser`, `UserRole`, `UserStatus` et `AuthSession` parsèrent strictement le contrat backend. Une valeur de rôle ou de statut inconnue est refusée.
@@ -143,4 +144,4 @@ flutter build apk --debug --dart-define=API_BASE_URL=http://10.0.2.2:3000
 
 ## Périmètre actuel
 
-L'authentification, les workflows Client et Livreur ainsi que les notifications internes sont connectés. Les notifications push, GPS, Socket.IO et Maps ne sont pas connectés dans Flutter. La carte fictive, l'ETA « 12 min », la simulation de livraison et les statistiques Admin de la maquette ne sont pas portés dans Flutter.
+L'authentification, les workflows Client et Livreur ainsi que les notifications internes sont connectés. Le Livreur peut accorder l'accès à la localisation pendant l'utilisation et vérifier une position courante. Aucune localisation en arrière-plan et aucun envoi vers `/tracking/location` ne sont actifs. Les notifications push, le tracking GPS réseau, Socket.IO et Maps ne sont pas connectés dans Flutter. La carte fictive, l'ETA « 12 min », la simulation de livraison et les statistiques Admin de la maquette ne sont pas portés dans Flutter.

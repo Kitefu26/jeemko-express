@@ -10,6 +10,8 @@ import 'package:jeemko_express/core/network/api_client.dart';
 import 'package:jeemko_express/features/driver/data/driver_api.dart';
 import 'package:jeemko_express/features/driver/domain/driver_delivery.dart';
 import 'package:jeemko_express/features/driver/domain/driver_profile.dart';
+import 'package:jeemko_express/features/driver/location/data/location_service.dart';
+import 'package:jeemko_express/features/driver/location/domain/driver_location.dart';
 import 'package:jeemko_express/features/driver/presentation/driver_active_screen.dart';
 import 'package:jeemko_express/features/driver/presentation/driver_courses_screen.dart';
 import 'package:jeemko_express/features/driver/presentation/driver_delivery_detail_screen.dart';
@@ -257,6 +259,9 @@ Future<void> _pumpActive(
     key: UniqueKey(),
     overrides: [
       driverDeliveriesProvider.overrideWith((_) async => deliveries),
+      driverLocationAccessProvider.overrideWith(
+        (_) async => LocationAccessState.granted,
+      ),
       if (deliveries.isNotEmpty)
         driverDeliveryDetailProvider(deliveries.first.id)
             .overrideWith((_) async => deliveries.first),
