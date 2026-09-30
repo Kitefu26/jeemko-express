@@ -26,6 +26,8 @@ abstract interface class LocationPlatformGateway {
 
   Future<DriverCoordinates> getCurrentPosition();
 
+  Stream<DriverCoordinates> getPositionStream();
+
   Future<bool> openAppSettings();
 
   Future<bool> openLocationSettings();
@@ -48,6 +50,20 @@ final class GeolocatorPlatformGateway implements LocationPlatformGateway {
       longitude: position.longitude,
     );
   }
+
+  @override
+  Stream<DriverCoordinates> getPositionStream() =>
+      Geolocator.getPositionStream(
+        locationSettings: const LocationSettings(
+          accuracy: LocationAccuracy.high,
+          distanceFilter: 25,
+        ),
+      ).map(
+        (position) => DriverCoordinates(
+          latitude: position.latitude,
+          longitude: position.longitude,
+        ),
+      );
 
   @override
   Future<bool> isServiceEnabled() => Geolocator.isLocationServiceEnabled();
@@ -130,6 +146,9 @@ final class LocationService {
   Future<bool> openAppSettings() => _platform.openAppSettings();
 
   Future<bool> openLocationSettings() => _platform.openLocationSettings();
+
+  Stream<DriverCoordinates> getPositionStream() =>
+      _platform.getPositionStream();
 }
 
 LocationAccessState _accessFor(

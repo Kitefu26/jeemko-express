@@ -55,7 +55,8 @@ lib/
 │   ├── deliveries/    # création, liste et détail des livraisons Client
 │   ├── locations/     # localités actives fournies par ZonesModule
 │   ├── pricing/       # devis tarifaire fourni par PricingModule
-│   └── driver/        # shell Livreur
+│   ├── driver/        # shell Livreur et acquisition de la position
+│   └── tracking/      # publication GPS authentifiée du Livreur
 └── main.dart
 ```
 
@@ -142,6 +143,15 @@ flutter build apk --debug --dart-define=API_BASE_URL=http://10.0.2.2:3000
 - Les providers dépendent de l'identifiant de la session authentifiée : logout et changement de compte réinitialisent la liste et le compteur, sans filtrage de sécurité côté Flutter.
 - Ces notifications sont internes et persistantes. Il n'existe volontairement aucun Firebase, FCM, APNs, push système, polling agressif ou Socket.IO Notifications. Les données sont rechargées à l'ouverture, après lecture et par pull-to-refresh.
 
+## GPS Livreur — Phase 6A
+
+- `LocationService` encapsule `geolocator`, la vérification des services GPS, les permissions et le flux de positions. Le flux utilise une précision élevée et un filtre de distance de 25 mètres ; aucune collecte en arrière-plan n'est active.
+- Le suivi démarre uniquement pour la course active du Livreur dans les statuts `ACCEPTED`, `PICKED_UP` ou `IN_TRANSIT`. Une seule souscription GPS peut être active à la fois.
+- Chaque position retenue est publiée par le client Dio authentifié vers `POST /tracking/location` avec exactement `latitude` et `longitude`. Flutter n'envoie aucun `deliveryId` : le backend détermine et valide la livraison active du Livreur authentifié.
+- Le suivi s'arrête lorsqu'il n'existe plus de course active, après `DELIVERED`, ou lorsque le backend refuse le contexte métier avec `404` ou `409`.
+- Une panne réseau est signalée sans file hors ligne ni rejeu de positions anciennes. Les erreurs d'autorisation suivent le traitement centralisé de la session authentifiée.
+- Cette phase ne contient ni collecte GPS en arrière-plan, ni Maps, ni affichage du tracking Client, ni connexion Socket.IO Flutter. Redis et la diffusion Socket.IO restent des responsabilités backend.
+
 ## Périmètre actuel
 
-L'authentification, les workflows Client et Livreur ainsi que les notifications internes sont connectés. Le Livreur peut accorder l'accès à la localisation pendant l'utilisation et vérifier une position courante. Aucune localisation en arrière-plan et aucun envoi vers `/tracking/location` ne sont actifs. Les notifications push, le tracking GPS réseau, Socket.IO et Maps ne sont pas connectés dans Flutter. La carte fictive, l'ETA « 12 min », la simulation de livraison et les statistiques Admin de la maquette ne sont pas portés dans Flutter.
+L'authentification, les workflows Client et Livreur, les notifications internes et la publication GPS du Livreur sont connectés. Pendant une course active, Flutter envoie la position vers `/tracking/location` ; le backend reste seul responsable du rattachement à la livraison, de la persistance et de la diffusion. Aucune localisation en arrière-plan, interface de tracking Client, connexion Socket.IO Flutter, Maps ou notification push n'est active. La carte fictive, l'ETA « 12 min », la simulation de livraison et les statistiques Admin de la maquette ne sont pas portés dans Flutter.

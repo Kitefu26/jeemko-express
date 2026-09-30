@@ -2,8 +2,9 @@ import 'package:flutter/material.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 
 import '../../../core/widgets/app_feedback.dart';
+import '../../tracking/application/driver_tracking_controller.dart';
+import '../../tracking/presentation/driver_tracking_card.dart';
 import '../data/driver_api.dart';
-import '../location/presentation/driver_location_card.dart';
 import 'driver_delivery_detail_screen.dart';
 import 'widgets/driver_delivery_widgets.dart';
 
@@ -13,11 +14,23 @@ class DriverActiveScreen extends ConsumerWidget {
   @override
   Widget build(BuildContext context, WidgetRef ref) {
     final active = ref.watch(activeDriverDeliveryProvider);
+    active.when(
+      data: (delivery) => Future.microtask(
+        () => ref
+            .read(driverTrackingControllerProvider.notifier)
+            .syncDelivery(delivery?.id, delivery?.status),
+      ),
+      error: (_, _) => Future.microtask(
+        () =>
+            ref.read(driverTrackingControllerProvider.notifier).stopTracking(),
+      ),
+      loading: () {},
+    );
     return Column(
       children: [
         const Padding(
           padding: EdgeInsets.fromLTRB(20, 12, 20, 8),
-          child: DriverLocationCard(),
+          child: DriverTrackingCard(),
         ),
         Expanded(
           child: active.when(

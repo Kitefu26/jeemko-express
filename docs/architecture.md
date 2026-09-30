@@ -77,6 +77,16 @@
 - Le rafraîchissement intervient à l'ouverture, par pull-to-refresh et après les actions de lecture. Aucun polling agressif ni temps réel Notifications n'est actif.
 - Les notifications restent internes à l'application : aucun Firebase, FCM, APNs, push système ou permission de notification mobile n'est ajouté.
 
+## Application mobile Flutter — GPS Livreur Phase 6A
+
+- `geolocator` est encapsulé par `LocationService` pour isoler les permissions, l'état du service GPS et l'acquisition des positions du code de présentation.
+- Le suivi GPS est limité à la course active du Livreur dans les statuts `ACCEPTED`, `PICKED_UP` et `IN_TRANSIT`. Il utilise une seule souscription avec une précision élevée et un filtre de distance de 25 mètres.
+- Le client authentifié publie chaque position retenue avec `POST /tracking/location`. Le payload contient exclusivement `latitude` et `longitude` ; Flutter ne fournit jamais de `deliveryId`.
+- Le backend identifie le Livreur et sa livraison active depuis le JWT, valide la disponibilité et le statut, persiste la position, puis gère Redis et Socket.IO en best effort selon le contrat du `TrackingModule`.
+- La publication s'arrête lorsqu'il n'existe plus de course active, après `DELIVERED`, ou sur un refus métier backend `404`/`409`. Une erreur réseau n'introduit ni file hors ligne ni rejeu de positions périmées.
+- L'interface expose les états utiles de permission, GPS, réseau et refus backend sans afficher les coordonnées brutes.
+- Cette phase ne couvre ni la localisation en arrière-plan, ni Maps, ni l'interface de tracking Client, ni un client Socket.IO Flutter.
+
 ### Authentification
 
 - Authentification par numéro de téléphone + mot de passe
@@ -384,7 +394,9 @@ Implémentés :
 - Application mobile Flutter — Client Phase 3B : détail enrichi, progression et rafraîchissement manuel
 - Application mobile Flutter — Driver Phase 4 : disponibilité, courses affectées et workflow opérationnel complet
 - Application mobile Flutter — Phase 5 : notifications internes Client/Livreur, compteur non lu et navigation vers les livraisons
+- Application mobile Flutter — Phase 6A.1 : permissions et acquisition GPS du Livreur
+- Application mobile Flutter — Phase 6A.2 : publication authentifiée des positions du Livreur vers le backend
 
 Prochaine étape :
 
-- À définir ; notifications push et interfaces mobiles de tracking temps réel ne sont pas encore implémentées
+- À définir ; notifications push, interface de tracking Client, Maps et connexion Socket.IO Flutter ne sont pas encore implémentées

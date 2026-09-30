@@ -133,6 +133,9 @@ final class FakeLocationPlatform implements LocationPlatformGateway {
   }
 
   @override
+  Stream<DriverCoordinates> getPositionStream() => const Stream.empty();
+
+  @override
   Future<bool> isServiceEnabled() async => serviceEnabled;
 
   @override

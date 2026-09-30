@@ -16,6 +16,8 @@ import 'package:jeemko_express/features/driver/presentation/driver_active_screen
 import 'package:jeemko_express/features/driver/presentation/driver_courses_screen.dart';
 import 'package:jeemko_express/features/driver/presentation/driver_delivery_detail_screen.dart';
 import 'package:jeemko_express/features/driver/presentation/driver_profile_screen.dart';
+import 'package:jeemko_express/features/tracking/data/tracking_api.dart';
+import 'package:jeemko_express/features/tracking/domain/published_tracking_location.dart';
 
 import '../../helpers/driver_fixtures.dart';
 import '../../helpers/queue_http_adapter.dart';
@@ -136,11 +138,13 @@ void main() {
     await _pumpActive(tester, []);
     await tester.pumpAndSettle();
     expect(find.text('Vous n’avez aucune course active.'), findsOneWidget);
+    expect(find.text('Suivi inactif'), findsOneWidget);
 
     final active = _delivery(status: 'IN_TRANSIT');
     await _pumpActive(tester, [active]);
     await tester.pumpAndSettle();
     expect(find.text('JEX-20260923-ABCDEF123456'), findsOneWidget);
+    expect(find.text('Suivi de position actif'), findsOneWidget);
   });
 
   testWidgets('profile allows OFFLINE to AVAILABLE and refreshes', (
@@ -262,6 +266,12 @@ Future<void> _pumpActive(
       driverLocationAccessProvider.overrideWith(
         (_) async => LocationAccessState.granted,
       ),
+      locationPlatformProvider.overrideWithValue(
+        const _DriverTestLocationPlatform(),
+      ),
+      trackingLocationPublisherProvider.overrideWithValue(
+        const _DriverTestPublisher(),
+      ),
       if (deliveries.isNotEmpty)
         driverDeliveryDetailProvider(deliveries.first.id)
             .overrideWith((_) async => deliveries.first),
@@ -283,3 +293,46 @@ Widget _material(Widget child) => MaterialApp(
   theme: AppTheme.light,
   home: Scaffold(body: child),
 );
+
+final class _DriverTestLocationPlatform implements LocationPlatformGateway {
+  const _DriverTestLocationPlatform();
+
+  @override
+  Future<LocationPermissionState> checkPermission() async =>
+      LocationPermissionState.granted;
+
+  @override
+  Future<DriverCoordinates> getCurrentPosition() async =>
+      const DriverCoordinates(latitude: 14.7167, longitude: -17.4677);
+
+  @override
+  Stream<DriverCoordinates> getPositionStream() => const Stream.empty();
+
+  @override
+  Future<bool> isServiceEnabled() async => true;
+
+  @override
+  Future<bool> openAppSettings() async => true;
+
+  @override
+  Future<bool> openLocationSettings() async => true;
+
+  @override
+  Future<LocationPermissionState> requestPermission() async =>
+      LocationPermissionState.granted;
+}
+
+final class _DriverTestPublisher implements TrackingLocationPublisher {
+  const _DriverTestPublisher();
+
+  @override
+  Future<PublishedTrackingLocation> publish({
+    required double latitude,
+    required double longitude,
+  }) async => PublishedTrackingLocation(
+    deliveryId: _delivery().id,
+    latitude: latitude,
+    longitude: longitude,
+    recordedAt: DateTime.utc(2026, 9, 30, 10),
+  );
+}
