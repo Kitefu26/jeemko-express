@@ -161,6 +161,15 @@ flutter build apk --debug --dart-define=API_BASE_URL=http://10.0.2.2:3000
 - Le bouton « Actualiser » recharge explicitement la dernière position. Aucun timer, polling automatique ou client Socket.IO n'est actif pendant cette phase.
 - Un `409` invalide le détail afin de récupérer le statut final et présente un état de fin propre sans être traité comme une erreur d'authentification.
 
+## Tracking Client temps réel — Phase 6C
+
+- `socket_io_client` ouvre une seule connexion logique par écran de tracking. Le JWT d'accès courant est fourni avec `handshake.auth.token` et la rotation éventuelle réutilise le mécanisme Auth existant.
+- Après le chargement HTTP initial, le Client émet `tracking:join` avec le `deliveryId`. L'ACK peut fournir une position plus récente, puis chaque événement `tracking:location` met à jour immédiatement le marqueur et l'horodatage sans nouveau GET.
+- À la sortie, l'application émet `tracking:leave`, retire tous les listeners et ferme le socket. Une reconnexion réseau rejoint de nouveau la room avec un maximum de cinq tentatives et sans créer de listener supplémentaire.
+- `tracking:ended` arrête définitivement le suivi de la room, invalide le détail et affiche « Livraison terminée ». Aucune reconnexion à cette room n'est ensuite effectuée.
+- L'interface distingue connexion, direct, reconnexion et indisponibilité. Le bouton « Actualiser » conserve le GET HTTP comme fallback explicite ; aucun timer ou polling HTTP n'est ajouté.
+- Après une interaction manuelle avec la carte, les nouvelles positions ne forcent plus son centre. Le bouton « Recentrer » réactive le suivi automatique du marqueur.
+
 ## Périmètre actuel
 
-L'authentification, les workflows Client et Livreur, les notifications internes, la publication GPS du Livreur et la carte de dernière position Client sont connectés. Pendant une course active, Flutter envoie la position vers `/tracking/location` ; le Client consulte explicitement `/deliveries/:deliveryId/tracking` et actualise manuellement la carte. Aucune localisation en arrière-plan, connexion Socket.IO Flutter, route cartographique, ETA réel ou notification push n'est active. L'ETA « 12 min », la simulation de livraison et les statistiques Admin fictives de la maquette ne sont pas portés dans Flutter.
+L'authentification, les workflows Client et Livreur, les notifications internes, la publication GPS du Livreur et le suivi Client temps réel sont connectés. Pendant une course active, Flutter envoie la position vers `/tracking/location` ; le Client initialise la carte par `/deliveries/:deliveryId/tracking`, rejoint ensuite la room Socket.IO autorisée et conserve l'actualisation HTTP manuelle comme secours. Aucune localisation en arrière-plan, route cartographique, ETA réel ou notification push n'est active. L'ETA « 12 min », la simulation de livraison et les statistiques Admin fictives de la maquette ne sont pas portés dans Flutter.

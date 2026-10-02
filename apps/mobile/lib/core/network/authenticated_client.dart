@@ -37,6 +37,9 @@ final class AuthenticatedClient {
   Future<void>? _forbiddenCheckFuture;
   void Function()? onSessionExpired;
 
+  /// Reuses the existing single-flight refresh flow for non-HTTP transports.
+  Future<String> refreshAccessToken() => _refreshSingleFlight();
+
   Future<void> _onRequest(
     RequestOptions options,
     RequestInterceptorHandler handler,

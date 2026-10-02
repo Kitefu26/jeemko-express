@@ -96,6 +96,15 @@
 - Le rafraîchissement est exclusivement manuel avec le bouton « Actualiser ». Cette phase n'introduit aucun timer, polling HTTP automatique, room ou connexion Socket.IO Flutter.
 - Un `409 Conflict` invalide les données du détail et affiche un état de suivi terminé ou indisponible. Les `401`/`403` restent gérés par l'infrastructure Auth globale et un `404` ne révèle aucune livraison appartenant à un autre Client.
 
+## Application mobile Flutter — Tracking Client temps réel Phase 6C
+
+- `TrackingSocketService` encapsule `socket_io_client` et garantit une seule connexion et un seul jeu de listeners pour l'écran de suivi. Il utilise exclusivement le transport WebSocket et limite la reconnexion native à cinq tentatives espacées progressivement.
+- Le JWT courant est transmis avec `handshake.auth.token`. En cas d'échec d'authentification Socket, une seule tentative réutilise la rotation centralisée de l'access token avant reconnexion ; aucun second mécanisme Auth n'est introduit.
+- Le GET tracking authentifié reste la source de l'état initial. Une fois chargé, Flutter émet `tracking:join` pour `delivery:{deliveryId}`, applique la position éventuellement renvoyée par l'ACK, puis traite directement `tracking:location` sans GET supplémentaire.
+- À la sortie, Flutter émet `tracking:leave`, retire les listeners et détruit le socket. Une reconnexion temporaire rejoint la room seulement si la livraison est toujours trackable.
+- `tracking:ended` met fin à l'écoute et à toute reconnexion, invalide le détail une fois et affiche l'état final. Le bouton « Actualiser » conserve le GET comme fallback manuel lorsque le temps réel est indisponible.
+- Aucun timer, polling HTTP, tracking Client en arrière-plan, route cartographique, distance ou ETA n'est ajouté.
+
 ### Authentification
 
 - Authentification par numéro de téléphone + mot de passe
@@ -406,7 +415,8 @@ Implémentés :
 - Application mobile Flutter — Phase 6A.1 : permissions et acquisition GPS du Livreur
 - Application mobile Flutter — Phase 6A.2 : publication authentifiée des positions du Livreur vers le backend
 - Application mobile Flutter — Phase 6B : carte Client de dernière position avec actualisation manuelle
+- Application mobile Flutter — Phase 6C : tracking Client temps réel Socket.IO avec fallback HTTP manuel
 
 Prochaine étape :
 
-- À définir ; notifications push et tracking Client temps réel par Socket.IO ne sont pas encore implémentés
+- À définir ; les notifications push ne sont pas encore implémentées
