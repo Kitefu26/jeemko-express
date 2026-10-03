@@ -3,8 +3,9 @@
 import { Bike, RefreshCw, X } from "lucide-react";
 import { useRef, useState } from "react";
 
+import { useDialogKeyboard } from "@/components/use-dialog-keyboard";
 import { adminApiClient, AdminApiError } from "@/lib/api/admin-api-client";
-import type { AdminDelivery } from "@/lib/deliveries/types";
+import { isDeliveryAssignable, type AdminDelivery } from "@/lib/deliveries/types";
 import { useAvailableDrivers } from "@/lib/drivers/use-available-drivers";
 
 export function DriverAssignmentDialog({
@@ -23,9 +24,11 @@ export function DriverAssignmentDialog({
   const [submitting, setSubmitting] = useState(false);
   const [submitError, setSubmitError] = useState<string | null>(null);
   const submittingRef = useRef(false);
+  const eligible = isDeliveryAssignable(delivery.status);
+  const dialogRef = useDialogKeyboard<HTMLElement>(onClose, submitting);
 
   async function assign() {
-    if (!selectedDriverId || submittingRef.current) return;
+    if (!selectedDriverId || submittingRef.current || !eligible) return;
     submittingRef.current = true;
     setSubmitting(true);
     setSubmitError(null);
@@ -40,7 +43,10 @@ export function DriverAssignmentDialog({
           : "Impossible d’affecter ce livreur.";
       setSubmitError(message);
       available.reload();
-      if (error instanceof AdminApiError && error.status === 409) onConflict();
+      if (error instanceof AdminApiError && error.status === 409) {
+        setSelectedDriverId(null);
+        onConflict();
+      }
     } finally {
       submittingRef.current = false;
       setSubmitting(false);
@@ -49,7 +55,7 @@ export function DriverAssignmentDialog({
 
   return (
     <div className="detail-backdrop" role="presentation">
-      <section aria-label={`Affecter ${delivery.trackingNumber}`} aria-modal="true" className="assignment-dialog" role="dialog">
+      <section aria-label={`Affecter ${delivery.trackingNumber}`} aria-modal="true" className="assignment-dialog" ref={dialogRef} role="dialog">
         <header><div><span className="eyebrow">Affectation</span><h2>Affecter un livreur</h2><p>{delivery.trackingNumber}</p></div><button aria-label="Fermer l’affectation" disabled={submitting} onClick={onClose} type="button"><X size={20} /></button></header>
         {available.loading && <div className="assignment-state"><span className="loader" /> Chargement des livreurs…</div>}
         {!available.loading && available.error && <div className="assignment-state assignment-state--error"><p>{available.error}</p><button onClick={available.reload} type="button"><RefreshCw size={15} /> Réessayer</button></div>}
@@ -66,8 +72,8 @@ export function DriverAssignmentDialog({
             ))}
           </div>
         )}
-        {submitError && <p className="assignment-error" role="alert">{submitError}</p>}
-        <footer><button className="secondary-button" disabled={submitting} onClick={onClose} type="button">Annuler</button><button className="assign-button" disabled={!selectedDriverId || submitting || available.loading} onClick={() => void assign()} type="button">{submitting ? "Affectation…" : "Affecter"}</button></footer>
+        {(submitError || !eligible) && <p className="assignment-error" role="alert">{submitError ?? "Cette livraison ne peut plus être affectée dans son état actuel."}</p>}
+        <footer><button className="secondary-button" disabled={submitting} onClick={onClose} type="button">Annuler</button><button className="assign-button" disabled={!selectedDriverId || submitting || available.loading || !eligible} onClick={() => void assign()} type="button">{submitting ? "Affectation…" : "Affecter"}</button></footer>
       </section>
     </div>
   );

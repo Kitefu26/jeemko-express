@@ -83,6 +83,14 @@
 - Après une affectation réussie, les livraisons et les livreurs disponibles sont rechargés. Un conflit `409` déclenche le même rafraîchissement, affiche une erreur claire et n’est jamais rejoué automatiquement.
 - L’affectation passe la livraison à `ASSIGNED` avec `driverId` et `assignedAt`. Le backend conserve actuellement le livreur `AVAILABLE` jusqu’à son acceptation ; l’interface Admin ne force donc aucun état `BUSY`.
 
+## Administration Next.js — Phase 4
+
+- Le MVP Admin final stabilise l’authentification et la restauration de session, la navigation, le dashboard réel, les livraisons, les livreurs disponibles et l’affectation sans ajouter de fonctionnalité métier.
+- Les compteurs du dashboard restent calculés uniquement depuis `GET /admin/deliveries` et sont recalculés après rechargement des données serveur. Les neuf statuts, la recherche locale, les états loading/empty/error et les conflits `409` sont couverts.
+- Les dialogues de détail et d’affectation gèrent le focus, la navigation clavier et `Échap`. Les layouts desktop et compacts conservent le défilement horizontal à l’intérieur de la table.
+- Les JWT restent exclusivement dans des cookies `HttpOnly`, `SameSite=Lax`, marqués `Secure` en production. Aucun token n’est rendu dans le HTML ni conservé dans les stockages navigateur.
+- Les limites restent inchangées : pas de création/modification de livreur, désaffectation, réaffectation, gestion d’utilisateurs, GPS Admin, tracking live ou paiement.
+
 ## Application mobile Flutter — Client Phase 3A
 
 - Le Client Home et l'onglet Livraisons utilisent `GET /deliveries/me` et présentent les états loading, empty, error et success avec rafraîchissement manuel.

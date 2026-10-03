@@ -61,6 +61,13 @@ Cette stratégie BFF est pragmatique pour le MVP et ne nécessite aucune modific
 - Un conflit `409` affiche un message explicite et recharge les deux listes sans réessai automatique.
 - L’affectation fait passer la livraison à `ASSIGNED`, mais le backend actuel conserve le livreur `AVAILABLE` jusqu’à son acceptation. L’Admin ne simule donc jamais un état `BUSY`.
 
+## État final du MVP Admin
+
+- Le dashboard, les neuf filtres de livraison, la recherche locale, le détail, la liste des livreurs disponibles et l’affectation utilisent exclusivement les données backend réelles.
+- Les sessions ADMIN actives supportent la restauration après rechargement, la rotation du refresh token et un seul rejeu de la requête protégée. Les comptes CLIENT, DRIVER, SUSPENDED ou DISABLED restent refusés.
+- Les panneaux de détail et d’affectation reçoivent le focus, le conservent pour la navigation au clavier et se ferment avec `Échap`. Le focus revient ensuite au déclencheur.
+- Limites actuelles : aucune création ou modification de livreur, désaffectation, réaffectation, gestion d’utilisateurs, carte/GPS Admin, tracking live ou paiement.
+
 ## Vérifications
 
 ```bash

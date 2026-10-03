@@ -1,13 +1,16 @@
 import { MapPin, Package, Phone, UserRound, X } from "lucide-react";
 
+import { useDialogKeyboard } from "@/components/use-dialog-keyboard";
 import { StatusBadge } from "@/components/deliveries/status-badge";
 import { formatDeliveryDate, formatXof, shortId } from "@/lib/deliveries/formatters";
 import type { AdminDelivery } from "@/lib/deliveries/types";
 
 export function DeliveryDetail({ delivery, onClose }: { delivery: AdminDelivery; onClose(): void }) {
+  const dialogRef = useDialogKeyboard<HTMLElement>(onClose);
+
   return (
     <div className="detail-backdrop" role="presentation" onMouseDown={onClose}>
-      <aside aria-label={`Détail ${delivery.trackingNumber}`} aria-modal="true" className="delivery-detail" role="dialog" onMouseDown={(event) => event.stopPropagation()}>
+      <aside aria-label={`Détail ${delivery.trackingNumber}`} aria-modal="true" className="delivery-detail" ref={dialogRef} role="dialog" onMouseDown={(event) => event.stopPropagation()}>
         <header>
           <div><span className="eyebrow">Détail livraison</span><h2>{delivery.trackingNumber}</h2></div>
           <button aria-label="Fermer le détail" onClick={onClose} type="button"><X size={20} /></button>

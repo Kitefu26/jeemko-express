@@ -103,8 +103,28 @@ describe("driver assignment", () => {
     fireEvent.click(await screen.findByRole("radio", { name: /Moussa Fall/ }));
     fireEvent.click(screen.getByRole("button", { name: "Affecter" }));
     expect(await screen.findByRole("alert")).toHaveTextContent("Cette affectation n’est plus possible.");
+    expect(screen.getByRole("button", { name: "Affecter" })).toBeDisabled();
     expect(onConflict).toHaveBeenCalledOnce();
     await waitFor(() => expect(fetcher.mock.calls.filter(([url]) => String(url).includes("/available")).length).toBeGreaterThanOrEqual(2));
+  });
+
+  it("supports keyboard closing and blocks a delivery made ineligible", async () => {
+    const onClose = vi.fn();
+    const fetcher = vi.fn(async () => Response.json({ drivers: [driverFixture()] }));
+    vi.stubGlobal("fetch", fetcher);
+    const { rerender } = render(
+      <DriverAssignmentDialog delivery={deliveryFixture()} onClose={onClose} onConflict={vi.fn()} onSuccess={vi.fn()} />,
+    );
+    expect(screen.getByRole("button", { name: "Fermer l’affectation" })).toHaveFocus();
+    fireEvent.keyDown(document, { key: "Escape" });
+    expect(onClose).toHaveBeenCalledOnce();
+
+    rerender(
+      <DriverAssignmentDialog delivery={deliveryFixture({ status: "ASSIGNED" })} onClose={onClose} onConflict={vi.fn()} onSuccess={vi.fn()} />,
+    );
+    fireEvent.click(await screen.findByRole("radio", { name: /Moussa Fall/ }));
+    expect(screen.getByRole("button", { name: "Affecter" })).toBeDisabled();
+    expect(screen.getByRole("alert")).toHaveTextContent("ne peut plus être affectée");
   });
 
   it("exposes the 409 error type used by the dialog", () => {

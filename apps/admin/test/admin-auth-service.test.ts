@@ -73,6 +73,20 @@ describe("AdminAuthService", () => {
     },
   );
 
+  it.each(["SUSPENDED", "DISABLED"] as const)(
+    "refuses and revokes a %s ADMIN session",
+    async (status) => {
+      const api = backend({
+        login: vi.fn(async () => session({ ...admin, status })),
+      });
+      const service = new AdminAuthService(api);
+      await expect(
+        service.login({ phone: admin.phone, password: "secret" }),
+      ).rejects.toBeInstanceOf(AdminAccessError);
+      expect(api.logout).toHaveBeenCalledWith("access", "refresh");
+    },
+  );
+
   it("restores an ADMIN profile from /auth/me", async () => {
     const api = backend();
     const service = new AdminAuthService(api);
@@ -127,6 +141,17 @@ describe("AdminAuthService", () => {
     });
     expect(getAdminDeliveries).toHaveBeenNthCalledWith(1, "access", "PENDING");
     expect(getAdminDeliveries).toHaveBeenNthCalledWith(2, "new-access", "PENDING");
+  });
+
+  it("retries a protected request only once after refresh", async () => {
+    const getAdminDeliveries = vi.fn(async () => {
+      throw new BackendAuthError(401);
+    });
+    const service = new AdminAuthService(backend({ getAdminDeliveries }));
+    await expect(
+      service.getDeliveries("access", "refresh"),
+    ).rejects.toMatchObject({ status: 401 });
+    expect(getAdminDeliveries).toHaveBeenCalledTimes(2);
   });
 
   it("delegates logout with both tokens", async () => {

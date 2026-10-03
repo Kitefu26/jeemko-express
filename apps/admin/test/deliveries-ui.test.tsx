@@ -43,6 +43,17 @@ describe("deliveries UI", () => {
     expect(within(dialog).getByText("Non assigné")).toBeInTheDocument();
   });
 
+  it("focuses and closes the detail dialog with Escape", () => {
+    render(<DeliveriesView {...baseProps} deliveries={[deliveryFixture()]} />);
+    const opener = screen.getByRole("button", { name: "Voir JMK-20261003-ABC123" });
+    opener.focus();
+    fireEvent.click(opener);
+    expect(screen.getByRole("button", { name: "Fermer le détail" })).toHaveFocus();
+    fireEvent.keyDown(document, { key: "Escape" });
+    expect(screen.queryByRole("dialog")).not.toBeInTheDocument();
+    expect(opener).toHaveFocus();
+  });
+
   it("shows empty and error states with a working retry", () => {
     const onRetry = vi.fn();
     const { rerender } = render(<DeliveriesView {...baseProps} deliveries={[]} />);

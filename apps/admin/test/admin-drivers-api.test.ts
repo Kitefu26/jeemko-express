@@ -47,4 +47,29 @@ describe("admin drivers clients", () => {
       message: "Cette affectation n’est plus possible. Actualisez les données et réessayez.",
     });
   });
+
+  it.each([
+    [0, 503],
+    [400, 400],
+    [401, 401],
+    [403, 403],
+    [404, 404],
+    [409, 409],
+    [500, 500],
+  ])("maps backend status %i without exposing technical details", (backendStatus, publicStatus) => {
+    const mapped = publicAdminDataError(
+      new BackendAuthError(backendStatus, "private backend stack"),
+      "Erreur publique.",
+    );
+    expect(mapped.status).toBe(publicStatus);
+    expect(mapped.message).not.toContain("private backend stack");
+  });
+
+  it("maps a browser network failure to a short public error", async () => {
+    vi.stubGlobal("fetch", vi.fn(async () => { throw new TypeError("private network detail"); }));
+    await expect(new AdminApiClient().getAvailableDrivers()).rejects.toMatchObject({
+      status: 0,
+      message: "Impossible de contacter le serveur.",
+    });
+  });
 });
