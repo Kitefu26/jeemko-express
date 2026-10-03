@@ -16,7 +16,15 @@
 - Un CLIENT ou DRIVER existant et `ACTIVE` reçoit la session JWT/refresh habituelle. Les comptes `SUSPENDED` ou `DISABLED` sont refusés ; un ADMIN reste exclusivement authentifié par mot de passe.
 - Un téléphone inconnu reçoit après vérification un JWT d'inscription dédié de dix minutes, signé avec `OTP_REGISTRATION_TOKEN_SECRET`. La finalisation crée toujours un CLIENT `ACTIVE`, avec `password_hash = NULL` et `phone_verified_at` renseigné ; le téléphone provient uniquement du token.
 - `auth_otp_challenges` conserve les challenges, compteurs et empreintes HMAC. La migration `database/migrations/20261003_add_otp_authentication.sql` adapte une base existante ; `database/init.sql` reste la référence des nouvelles installations.
-- Aucun fournisseur SMS commercial n'est encore sélectionné. Le provider local ne révèle pas le code et refuse de démarrer sous `NODE_ENV=production` ; les tests remplacent explicitement ce provider par un fake contrôlé.
+- Orange SMS Sénégal est le provider commercial prévu pour la production. Le provider local ne révèle pas le code et refuse de démarrer sous `NODE_ENV=production` ; les tests remplacent explicitement la livraison par un fake contrôlé.
+
+## Livraison OTP — Orange SMS
+
+- `OtpDeliveryProvider` isole l'authentification du fournisseur SMS. `OTP_DELIVERY_PROVIDER=orange` sélectionne `OrangeSmsOtpProvider` en production ; `development` conserve le provider local hors production et les tests injectent un fake.
+- Le provider Orange utilise OAuth 2.0 client credentials via `/oauth/v3/token`, réutilise le token jusqu'à son expiration et le renouvelle après une réponse `401`. L'envoi utilise `/smsmessaging/v1/outbound/{senderAddress}/requests`.
+- La configuration repose sur `ORANGE_SMS_CLIENT_ID`, `ORANGE_SMS_CLIENT_SECRET`, `ORANGE_SMS_SENDER_ADDRESS` et `ORANGE_SMS_SENDER_NAME`. Aucune valeur secrète n'est versionnée et aucun code OTP, secret client ou access token Orange n'est journalisé.
+- La conversion vers le format international sénégalais est limitée à l'appel Orange et ne modifie jamais `users.phone`. Les erreurs fournisseur sont classées côté backend puis exposées par `/auth/otp/request` sous une erreur générique, sans information permettant l'énumération des comptes.
+- Le passage en production nécessite la validation de l'application Orange, un bundle SMS actif et la validation/whitelist du sender name par Orange Sénégal.
 
 ## Maquette UI/UX
 
