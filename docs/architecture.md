@@ -28,7 +28,7 @@
 
 ## Authentification OTP mobile — Phase 2
 
-- Le parcours Flutter normal est désormais `Welcome → téléphone → OTP`. Les anciens écrans téléphone/mot de passe ne sont plus exposés par le routeur de production ; l'authentification password reste disponible uniquement côté backend pendant la transition et pour l'administration.
+- Le parcours Flutter normal est désormais `Welcome → téléphone → OTP`. Les anciens écrans et appels téléphone/mot de passe ont été supprimés du mobile ; l'authentification password reste disponible uniquement côté backend pour la compatibilité et les futurs besoins Admin.
 - Une vérification OTP d'un CLIENT ou DRIVER existant réutilise la session JWT/refresh, le stockage sécurisé, la restauration `/auth/me`, le refresh single-flight et le logout existants. Un ADMIN inattendu reste dirigé vers la protection mobile dédiée.
 - Un téléphone inconnu passe par `/auth/complete-profile` avec prénom, nom et email facultatif. Le backend reste seul responsable de créer le rôle CLIENT et Flutter ne propose aucun choix de rôle.
 - Le `registrationToken` reste uniquement dans l'état Riverpod du flow et n'est jamais persisté. Une interruption avant la finalisation impose une nouvelle vérification OTP.
@@ -50,7 +50,7 @@
 - Le design system Flutter traduit les couleurs, la typographie, les espacements, les rayons et les composants de base validés dans `docs/design/design-system.md`.
 - `Dio` fournit un client HTTP centralisé. `API_BASE_URL` est fourni par `--dart-define` et utilise `http://10.0.2.2:3000` comme valeur de développement pour l'émulateur Android.
 - Les access et refresh tokens sont stockés avec `flutter_secure_storage` derrière une abstraction testable ; aucun JWT n'est stocké dans `SharedPreferences`.
-- Welcome et les écrans téléphone, OTP et finalisation du profil sont connectés au backend réel. Les écrans password historiques ne sont plus routés dans l'expérience mobile de production.
+- Welcome et les écrans téléphone, OTP et finalisation du profil sont connectés au backend réel. Le code des écrans password historiques a été retiré de l'application mobile.
 - L'application restaure la session avec `/auth/me`, sans utiliser le JWT comme profil utilisateur.
 - Dio ajoute le Bearer aux requêtes protégées et effectue un refresh single-flight : plusieurs `401` simultanés déclenchent une seule rotation, puis chaque requête est rejouée au maximum une fois.
 - Un refresh échoué nettoie la session locale. Le logout tente la révocation backend et nettoie toujours les tokens locaux, même si le serveur est inaccessible.

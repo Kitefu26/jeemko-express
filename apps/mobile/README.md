@@ -76,6 +76,7 @@ Les modèles `AppUser`, `UserRole`, `UserStatus` et `AuthSession` parsèrent str
 ## Authentification mobile
 
 - Le parcours mobile de production est OTP-only : téléphone, code à six chiffres, puis ouverture de session pour un CLIENT ou DRIVER existant.
+- Le code des anciens formulaires password a été retiré du mobile. Les endpoints password restent disponibles uniquement dans le backend pour la compatibilité et les futurs besoins Admin.
 - Un nouveau téléphone reçoit un `registrationToken` temporaire et complète prénom, nom et email facultatif. Le backend crée exclusivement un CLIENT ; aucun mot de passe ni choix de rôle n'est présenté.
 - Le `registrationToken` reste uniquement dans l'état Riverpod en mémoire. Il n'est jamais écrit dans le stockage persistant et une fermeture avant finalisation impose de recommencer l'OTP.
 - Le renvoi respecte le countdown fourni par `resendAfterSeconds`. Le backend reste l'autorité pour les limites et l'invalidation de l'ancien code.

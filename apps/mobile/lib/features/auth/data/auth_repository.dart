@@ -58,29 +58,6 @@ final class AuthRepository {
     return session.user;
   }
 
-  Future<AppUser> register({
-    required String firstName,
-    required String lastName,
-    required String phone,
-    required String password,
-    String? email,
-  }) => _authApi.register(
-    firstName: firstName,
-    lastName: lastName,
-    phone: phone,
-    password: password,
-    email: email,
-  );
-
-  Future<AppUser> login({
-    required String phone,
-    required String password,
-  }) async {
-    final session = await _authApi.login(phone: phone, password: password);
-    await _saveSession(session);
-    return session.user;
-  }
-
   Future<void> _saveSession(AuthSession session) => _tokenStorage.writeTokens(
     accessToken: session.accessToken,
     refreshToken: session.refreshToken,

@@ -1,4 +1,3 @@
-import 'package:dio/dio.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 
 import '../../../../core/errors/api_exception.dart';
@@ -35,45 +34,6 @@ final class AuthController extends Notifier<AuthState> {
     }
   }
 
-  Future<bool> login({required String phone, required String password}) async {
-    if (state.status == AuthStatus.authenticating) return false;
-    state = const AuthState.authenticating();
-    try {
-      final user = await _repository.login(phone: phone, password: password);
-      state = AuthState.authenticated(_requireActive(user));
-      return true;
-    } catch (error) {
-      state = AuthState.unauthenticated(errorMessage: authErrorMessage(error));
-      return false;
-    }
-  }
-
-  Future<String?> register({
-    required String firstName,
-    required String lastName,
-    required String phone,
-    required String password,
-    String? email,
-  }) async {
-    if (state.status == AuthStatus.authenticating) return null;
-    state = const AuthState.authenticating();
-    try {
-      await _repository.register(
-        firstName: firstName,
-        lastName: lastName,
-        phone: phone,
-        password: password,
-        email: email,
-      );
-      state = const AuthState.unauthenticated();
-      return null;
-    } catch (error) {
-      final message = authErrorMessage(error);
-      state = AuthState.unauthenticated(errorMessage: message);
-      return message;
-    }
-  }
-
   Future<void> logout() async {
     await _repository.logout();
     state = const AuthState.unauthenticated();
@@ -95,23 +55,4 @@ final class AuthController extends Notifier<AuthState> {
     }
     return user;
   }
-}
-
-String authErrorMessage(Object error) {
-  final apiError = error is DioException && error.error is ApiException
-      ? error.error! as ApiException
-      : error is ApiException
-      ? error
-      : null;
-  return switch (apiError?.statusCode) {
-    400 => 'Données invalides.',
-    401 => 'Téléphone ou mot de passe incorrect.',
-    403 => 'Ce compte est suspendu ou désactivé.',
-    409 => 'Un compte utilise déjà ces informations.',
-    final _ when apiError is NetworkException =>
-      'Impossible de contacter le serveur.',
-    final code when code != null && code >= 500 =>
-      'Une erreur serveur est survenue.',
-    _ => 'Une erreur inattendue est survenue.',
-  };
 }

@@ -52,37 +52,6 @@ final class AuthApi {
     return AuthSession.fromJson(_json(response.data));
   }
 
-  Future<AppUser> register({
-    required String firstName,
-    required String lastName,
-    required String phone,
-    required String password,
-    String? email,
-  }) async {
-    final response = await _dio.post<Object?>(
-      '/auth/register',
-      data: {
-        'firstName': firstName,
-        'lastName': lastName,
-        'phone': phone,
-        if (email != null && email.isNotEmpty) 'email': email,
-        'password': password,
-      },
-    );
-    return AppUser.fromJson(_json(response.data));
-  }
-
-  Future<AuthSession> login({
-    required String phone,
-    required String password,
-  }) async {
-    final response = await _dio.post<Object?>(
-      '/auth/login',
-      data: {'phone': phone, 'password': password},
-    );
-    return AuthSession.fromJson(_json(response.data));
-  }
-
   Future<AuthTokens> refresh(String refreshToken) async {
     final response = await _dio.post<Object?>(
       '/auth/refresh',
