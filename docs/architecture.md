@@ -488,3 +488,16 @@ Implémentés :
 Prochaine étape :
 
 - À définir ; les notifications push ne sont pas encore implémentées
+
+### Préparation production — Phase 1
+
+- Le backend valide sa configuration au démarrage et refuse une production sans secrets robustes et distincts, PostgreSQL authentifié, provider OTP Orange et origins CORS HTTPS explicites.
+- PostgreSQL conserve `synchronize: false`. Une nouvelle base utilise `database/init.sql` ; une base existante est sauvegardée puis mise à jour avec les migrations SQL ordonnées.
+- `DB_SSL` active TLS avec validation du certificat, et une CA spécifique peut être injectée avec `DB_SSL_CA`.
+- `GET /health` est une liveness HTTP légère. PostgreSQL et Redis sont supervisés séparément afin qu'une panne Redis, pour laquelle un fallback PostgreSQL existe, ne rende pas la sonde du processus négative.
+- HTTP et Socket.IO utilisent `CORS_ORIGINS`. Le trust proxy est désactivé par défaut et doit être réglé explicitement selon l'infrastructure pour préserver la fiabilité de l'IP des limites OTP.
+- Les shutdown hooks Nest ferment proprement les ressources lors des signaux d'arrêt.
+- L'Admin est construit en mode Next.js standalone avec une URL API HTTPS. Ses JWT restent dans des cookies host-only `HttpOnly`, `Secure` en production et sont transmis par le BFF.
+- Une release Flutter exige une `API_BASE_URL` HTTPS explicite. La signature Android de production et le fournisseur de tuiles à l'échelle restent des décisions de déploiement.
+- Les images Docker backend/Admin sont des runtimes multi-stage optionnels. `compose.infrastructure.yml` est réservé à PostgreSQL/Redis locaux et ne définit pas l'architecture d'hébergement production.
+- La checklist opérationnelle, les sauvegardes, le monitoring et les décisions ouvertes sont documentés dans `docs/production.md`.

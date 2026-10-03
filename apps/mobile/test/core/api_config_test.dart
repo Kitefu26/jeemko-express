@@ -14,6 +14,34 @@ void main() {
     );
   });
 
+  test('la production exige une URL API HTTPS explicite', () {
+    expect(
+      () => ApiConfig.validateForBuild(releaseMode: true, configuredUrl: ''),
+      throwsStateError,
+    );
+    expect(
+      () => ApiConfig.validateForBuild(
+        releaseMode: true,
+        configuredUrl: 'http://api.example.invalid',
+      ),
+      throwsStateError,
+    );
+    expect(
+      () => ApiConfig.validateForBuild(
+        releaseMode: true,
+        configuredUrl: 'https://api.example.invalid',
+      ),
+      returnsNormally,
+    );
+  });
+
+  test('le développement conserve son URL locale par défaut', () {
+    expect(
+      () => ApiConfig.validateForBuild(releaseMode: false, configuredUrl: ''),
+      returnsNormally,
+    );
+  });
+
   test('le client HTTP accepte une base URL centralisée', () {
     final dio = ApiClient.create(baseUrl: 'http://127.0.0.1:3000');
 

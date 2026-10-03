@@ -107,6 +107,19 @@ flutter test
 flutter build apk --debug --dart-define=API_BASE_URL=http://10.0.2.2:3000
 ```
 
+## Build de production
+
+Une release refuse de démarrer si `API_BASE_URL` est absente, invalide ou non HTTPS :
+
+```sh
+flutter build appbundle --release \
+  --dart-define=API_BASE_URL=https://api.example.invalid
+```
+
+La signature Android de production doit être injectée par la future pipeline de release ; la clé debug n'est jamais utilisée pour un artefact release. Android n'autorise le HTTP local que dans le manifeste `debug`. iOS ne contient aucune exception ATS pour du trafic non sécurisé.
+
+La carte utilise actuellement les tuiles publiques OpenStreetMap avec attribution et user-agent. Avant une montée en charge, il faudra valider la politique d'usage, choisir si nécessaire un fournisseur de tuiles adapté et définir une stratégie de cache. Aucun choix de fournisseur n'est fait dans cette phase.
+
 ## Livraisons Client — Phase 3A
 
 - `GET /zones/localities` alimente les sélecteurs de localités actives ; l'utilisateur ne choisit jamais directement une zone.

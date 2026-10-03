@@ -75,3 +75,17 @@ npm run lint
 npm test
 npm run build
 ```
+
+## Production
+
+`NEXT_PUBLIC_API_BASE_URL` est incorporée au build Next.js. Elle doit donc contenir l'URL publique définitive de l'API et utiliser HTTPS hors localhost. Les JWT restent dans des cookies `HttpOnly`, `Secure` et `SameSite=Lax` appartenant au domaine Admin ; le BFF Next.js contacte ensuite l'API côté serveur.
+
+Le build standalone peut être produit avec :
+
+```sh
+docker build \
+  --build-arg NEXT_PUBLIC_API_BASE_URL=https://api.example.invalid \
+  -t jeemko-admin apps/admin
+```
+
+Le choix des domaines, du reverse proxy et de la plateforme d'hébergement reste une décision de déploiement. Voir `docs/production.md`.
