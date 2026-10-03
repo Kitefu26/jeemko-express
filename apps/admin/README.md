@@ -1,0 +1,54 @@
+# Jeem'ko Express — Administration
+
+Fondation Next.js du dashboard réservé aux comptes `ADMIN` actifs.
+
+## Installation et lancement
+
+```bash
+npm install
+npm run dev
+```
+
+L'application est disponible sur `http://localhost:3000` par défaut. Si le backend utilise déjà ce port, lancer Next.js sur un autre port, par exemple `npm run dev -- -p 3001`.
+
+Copier `.env.example` vers `.env.local` et adapter si nécessaire :
+
+```env
+NEXT_PUBLIC_API_BASE_URL=http://localhost:3000
+```
+
+Cette valeur est la seule source de configuration de l'URL backend.
+
+## Authentification Admin
+
+- `/login` utilise le contrat password backend `POST /auth/login`.
+- Seuls les utilisateurs `ADMIN` et `ACTIVE` sont acceptés. Une session CLIENT ou DRIVER reçue du backend est immédiatement révoquée et refusée.
+- Les JWT ne sont jamais placés dans `localStorage`, `sessionStorage` ou le JavaScript navigateur. Les Route Handlers Next.js les conservent dans des cookies `HttpOnly`, `SameSite=Lax`, et `Secure` en production.
+- `/api/auth/session` recharge systématiquement le profil avec `GET /auth/me`. Une réponse `401` déclenche une rotation single-flight via `POST /auth/refresh`, puis un seul nouvel essai.
+- La déconnexion appelle `POST /auth/logout`, puis efface toujours les cookies locaux, même si le backend est indisponible.
+
+Cette stratégie BFF est pragmatique pour le MVP et ne nécessite aucune modification du backend actuel, qui retourne encore ses tokens dans le corps JSON.
+
+## Architecture
+
+- `app/` : routes App Router et Route Handlers Auth ;
+- `components/auth/` : contexte de session et formulaire de connexion ;
+- `components/admin/` : shell et navigation ;
+- `lib/auth/` : contrats, client backend, validation des rôles, refresh et cookies ;
+- `lib/api/` : client navigateur centralisé vers le BFF ;
+- `test/` : tests ciblés Auth, protection des routes et sidebar.
+
+## Routes
+
+- `/login` : authentification Admin réelle ;
+- `/admin` : dashboard sans statistique fictive ;
+- `/admin/deliveries` : placeholder Phase 1 ;
+- `/admin/drivers` : placeholder Phase 1.
+
+## Vérifications
+
+```bash
+npm run lint
+npm test
+npm run build
+```

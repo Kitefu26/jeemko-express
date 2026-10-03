@@ -60,6 +60,14 @@
 - Aucune intégration Flutter Deliveries, Zones, Pricing, Notifications métier, GPS, Socket.IO, Maps ou push mobile n'est active dans cette phase.
 - Les éléments exclusivement visuels de la maquette — carte fictive, ETA fictif, simulation de livraison et statistiques Admin — ne sont pas portés comme fonctionnalités mobiles.
 
+## Administration Next.js — Phase 1
+
+- `apps/admin` utilise Next.js App Router, React, TypeScript et Tailwind CSS avec les tokens visuels Jeem'ko centralisés.
+- `/login` conserve l'authentification téléphone/mot de passe du backend. Seul un utilisateur `ADMIN` et `ACTIVE`, confirmé par `/auth/me`, peut accéder à `/admin`.
+- Les tokens retournés par le backend sont isolés derrière des Route Handlers Next.js et stockés dans des cookies `HttpOnly`, `SameSite=Lax` et `Secure` en production. Aucun JWT n'est exposé au JavaScript navigateur ou à `localStorage`.
+- Le client Auth centralise le Bearer backend, la rotation du refresh token en single-flight, le rejeu unique de `/auth/me` et le nettoyage local après échec ou logout.
+- Le layout protégé fournit la sidebar Dashboard, Livraisons et Livreurs. Les deux derniers modules restent des placeholders et le dashboard n'affiche aucune statistique métier fictive.
+
 ## Application mobile Flutter — Client Phase 3A
 
 - Le Client Home et l'onglet Livraisons utilisent `GET /deliveries/me` et présentent les états loading, empty, error et success avec rafraîchissement manuel.
