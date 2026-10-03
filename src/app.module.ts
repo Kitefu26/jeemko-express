@@ -13,11 +13,13 @@ import { NotificationsModule } from './notifications/notifications.module.js';
 import { PricingModule } from './pricing/pricing.module.js';
 import { TrackingModule } from './tracking/tracking.module.js';
 import { ZonesModule } from './zones/zones.module.js';
+import { validateEnvironment } from './config/environment.js';
 
 @Module({
   imports: [
     ConfigModule.forRoot({
       isGlobal: true,
+      validate: validateEnvironment,
     }),
 
     TypeOrmModule.forRootAsync({
@@ -26,12 +28,25 @@ import { ZonesModule } from './zones/zones.module.js';
       useFactory: (configService: ConfigService) => ({
         type: 'postgres',
 
-        host: configService.get<string>('DB_HOST'),
-        port: Number(configService.get<string>('DB_PORT')),
+        host: configService.getOrThrow<string>('DB_HOST'),
+        port: configService.getOrThrow<number>('DB_PORT'),
 
-        username: configService.get<string>('DB_USERNAME'),
-        password: configService.get<string>('DB_PASSWORD'),
-        database: configService.get<string>('DB_NAME'),
+        username: configService.getOrThrow<string>('DB_USERNAME'),
+        password: configService.getOrThrow<string>('DB_PASSWORD'),
+        database: configService.getOrThrow<string>('DB_NAME'),
+
+        ssl: configService.getOrThrow<boolean>('DB_SSL')
+          ? {
+              rejectUnauthorized: true,
+              ...(configService.get<string>('DB_SSL_CA')
+                ? {
+                    ca: configService
+                      .getOrThrow<string>('DB_SSL_CA')
+                      .replace(/\\n/g, '\n'),
+                  }
+                : {}),
+            }
+          : false,
 
         autoLoadEntities: true,
 
