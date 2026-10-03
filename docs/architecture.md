@@ -8,6 +8,16 @@
 - TypeORM
 - `synchronize: false`
 
+## Authentification OTP backend — Phase 1
+
+- Les endpoints `POST /auth/otp/request`, `POST /auth/otp/verify` et `POST /auth/otp/complete-registration` ajoutent le parcours téléphone + OTP côté backend. L'application Flutter reste temporairement sur téléphone + mot de passe ; les endpoints historiques `/auth/register` et `/auth/login` restent compatibles.
+- Un challenge contient un code aléatoire de six chiffres valable cinq minutes, au plus cinq tentatives, et un délai de renvoi de 60 secondes. Le code est stocké uniquement sous forme de HMAC-SHA-256 avec `OTP_HASH_SECRET`, lié à l'identifiant du challenge et au téléphone.
+- Les demandes sont limitées à cinq par téléphone et vingt par empreinte HMAC d'adresse IP sur quinze minutes. Les limites répondent `429` sans indiquer si le compte existe.
+- Un CLIENT ou DRIVER existant et `ACTIVE` reçoit la session JWT/refresh habituelle. Les comptes `SUSPENDED` ou `DISABLED` sont refusés ; un ADMIN reste exclusivement authentifié par mot de passe.
+- Un téléphone inconnu reçoit après vérification un JWT d'inscription dédié de dix minutes, signé avec `OTP_REGISTRATION_TOKEN_SECRET`. La finalisation crée toujours un CLIENT `ACTIVE`, avec `password_hash = NULL` et `phone_verified_at` renseigné ; le téléphone provient uniquement du token.
+- `auth_otp_challenges` conserve les challenges, compteurs et empreintes HMAC. La migration `database/migrations/20261003_add_otp_authentication.sql` adapte une base existante ; `database/init.sql` reste la référence des nouvelles installations.
+- Aucun fournisseur SMS commercial n'est encore sélectionné. Le provider local ne révèle pas le code et refuse de démarrer sous `NODE_ENV=production` ; les tests remplacent explicitement ce provider par un fake contrôlé.
+
 ## Maquette UI/UX
 
 - Une maquette web statique et navigable est disponible dans `apps/mockup`.
@@ -406,6 +416,7 @@ Implémentés :
 - `AuthModule`
 - JWT access token et refresh token
 - Rotation et révocation des refresh tokens
+- Authentification OTP backend — Phase 1, coexistante avec password
 - `ZonesModule`
 - `PricingModule`
 - `DeliveriesModule` — Phase 1
