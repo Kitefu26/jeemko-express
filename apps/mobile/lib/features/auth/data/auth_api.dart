@@ -4,6 +4,7 @@ import 'package:flutter_riverpod/flutter_riverpod.dart';
 import '../../../core/network/api_client.dart';
 import '../../auth/domain/app_user.dart';
 import '../../auth/domain/auth_session.dart';
+import '../../auth/domain/otp_auth.dart';
 
 final authApiProvider = Provider<AuthApi>(
   (ref) => AuthApi(ref.watch(dioProvider)),
@@ -13,6 +14,43 @@ final class AuthApi {
   const AuthApi(this._dio);
 
   final Dio _dio;
+
+  Future<OtpRequestResult> requestOtp({required String phone}) async {
+    final response = await _dio.post<Object?>(
+      '/auth/otp/request',
+      data: {'phone': phone},
+    );
+    return OtpRequestResult.fromJson(_json(response.data));
+  }
+
+  Future<OtpVerificationResult> verifyOtp({
+    required String phone,
+    required String code,
+  }) async {
+    final response = await _dio.post<Object?>(
+      '/auth/otp/verify',
+      data: {'phone': phone, 'code': code},
+    );
+    return OtpVerificationResult.fromJson(_json(response.data));
+  }
+
+  Future<AuthSession> completeOtpRegistration({
+    required String registrationToken,
+    required String firstName,
+    required String lastName,
+    String? email,
+  }) async {
+    final response = await _dio.post<Object?>(
+      '/auth/otp/complete-registration',
+      data: {
+        'registrationToken': registrationToken,
+        'firstName': firstName,
+        'lastName': lastName,
+        if (email != null && email.isNotEmpty) 'email': email,
+      },
+    );
+    return AuthSession.fromJson(_json(response.data));
+  }
 
   Future<AppUser> register({
     required String firstName,

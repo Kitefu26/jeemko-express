@@ -4,6 +4,7 @@ import 'package:jeemko_express/core/errors/api_exception.dart';
 import 'package:jeemko_express/core/network/api_client.dart';
 import 'package:jeemko_express/features/auth/data/auth_api.dart';
 import 'package:jeemko_express/features/auth/domain/app_user.dart';
+import 'package:jeemko_express/features/auth/domain/otp_auth.dart';
 
 import '../../helpers/queue_http_adapter.dart';
 
@@ -16,88 +17,126 @@ void main() {
     api = AuthApi(dio);
   });
 
-  test('login sends phone/password and parses a successful session', () async {
+  test('request OTP sends only the phone and parses the cooldown', () async {
     dio.httpClientAdapter = QueueHttpAdapter((options) async {
-      expect(options.path, '/auth/login');
-      expect(options.data, {'phone': '+221770000000', 'password': 'password'});
+      expect(options.path, '/auth/otp/request');
+      expect(options.data, {'phone': '+221770000000'});
       return jsonResponse({
-        'user': _user,
-        'accessToken': 'access',
-        'refreshToken': 'refresh',
+        'message': 'Code envoyé.',
+        'expiresInSeconds': 300,
+        'resendAfterSeconds': 60,
       }, 201);
     });
 
-    final session = await api.login(
-      phone: '+221770000000',
-      password: 'password',
-    );
-    expect(session.user.role, UserRole.client);
-    expect(session.refreshToken, 'refresh');
+    final result = await api.requestOtp(phone: '+221770000000');
+    expect(result.expiresInSeconds, 300);
+    expect(result.resendAfterSeconds, 60);
   });
 
-  test('login failure is mapped to an unauthorized API error', () async {
+  test('request OTP maps network and 429 failures', () async {
     dio.httpClientAdapter = QueueHttpAdapter(
-      (_) async => jsonResponse({'message': 'Identifiants incorrects'}, 401),
+      (_) async => throw DioException.connectionError(
+        requestOptions: RequestOptions(path: '/auth/otp/request'),
+        reason: 'offline',
+      ),
     );
-
     await expectLater(
-      api.login(phone: 'bad', password: 'bad'),
+      api.requestOtp(phone: '+221770000000'),
       throwsA(
         isA<DioException>().having(
           (error) => error.error,
           'mapped error',
-          isA<UnauthorizedException>(),
+          isA<NetworkException>(),
+        ),
+      ),
+    );
+
+    dio.httpClientAdapter = QueueHttpAdapter(
+      (_) async => jsonResponse({'message': 'Attendez'}, 429),
+    );
+    await expectLater(
+      api.requestOtp(phone: '+221770000000'),
+      throwsA(
+        isA<DioException>().having(
+          (error) => (error.error! as ApiException).statusCode,
+          'status',
+          429,
         ),
       ),
     );
   });
 
-  test('register omits an empty optional email and parses the user', () async {
-    dio.httpClientAdapter = QueueHttpAdapter((options) async {
-      expect(options.path, '/auth/register');
-      expect((options.data as Map).containsKey('email'), isFalse);
-      expect((options.data as Map).containsKey('confirmation'), isFalse);
-      return jsonResponse(_user, 201);
-    });
-
-    final user = await api.register(
-      firstName: 'Awa',
-      lastName: 'Diallo',
-      phone: '+221770000000',
-      password: 'password',
-    );
-    expect(user.firstName, 'Awa');
+  test('verify OTP parses existing CLIENT and DRIVER sessions', () async {
+    for (final role in ['CLIENT', 'DRIVER']) {
+      dio.httpClientAdapter = QueueHttpAdapter((options) async {
+        expect(options.path, '/auth/otp/verify');
+        expect(options.data, {'phone': '+221770000000', 'code': '123456'});
+        return jsonResponse({'needsProfile': false, ..._session(role)}, 201);
+      });
+      final result = await api.verifyOtp(
+        phone: '+221770000000',
+        code: '123456',
+      );
+      expect(result, isA<ExistingOtpSession>());
+      expect(
+        (result as ExistingOtpSession).session.user.role,
+        role == 'CLIENT' ? UserRole.client : UserRole.driver,
+      );
+    }
   });
 
-  test('register conflict is mapped', () async {
+  test('verify OTP parses needsProfile without creating a session', () async {
     dio.httpClientAdapter = QueueHttpAdapter(
-      (_) async => jsonResponse({'message': 'Existe déjà'}, 409),
+      (_) async => jsonResponse({
+        'needsProfile': true,
+        'registrationToken': 'registration-token',
+      }, 201),
     );
-    await expectLater(
-      api.register(
+
+    final result = await api.verifyOtp(phone: 'phone', code: '123456');
+    expect(result, isA<OtpProfileRequired>());
+    expect(
+      (result as OtpProfileRequired).registrationToken,
+      'registration-token',
+    );
+  });
+
+  test(
+    'complete registration sends no phone, password, role or status',
+    () async {
+      dio.httpClientAdapter = QueueHttpAdapter((options) async {
+        expect(options.path, '/auth/otp/complete-registration');
+        expect(options.data, {
+          'registrationToken': 'registration-token',
+          'firstName': 'Awa',
+          'lastName': 'Diallo',
+        });
+        return jsonResponse(_session('CLIENT'), 201);
+      });
+
+      final session = await api.completeOtpRegistration(
+        registrationToken: 'registration-token',
         firstName: 'Awa',
         lastName: 'Diallo',
-        phone: '+221770000000',
-        password: 'password',
-      ),
-      throwsA(
-        isA<DioException>().having(
-          (error) => error.error,
-          'mapped error',
-          isA<ConflictException>(),
-        ),
-      ),
-    );
-  });
+      );
+      expect(session.user.role, UserRole.client);
+    },
+  );
 }
 
-final _user = <String, Object?>{
+Map<String, Object?> _session(String role) => {
+  'user': _user(role),
+  'accessToken': 'access',
+  'refreshToken': 'refresh',
+};
+
+Map<String, Object?> _user(String role) => {
   'id': '30000000-0000-4000-8000-000000000001',
   'firstName': 'Awa',
   'lastName': 'Diallo',
   'phone': '+221770000000',
   'email': null,
-  'role': 'CLIENT',
+  'role': role,
   'status': 'ACTIVE',
   'createdAt': '2026-09-23T00:00:00.000Z',
 };

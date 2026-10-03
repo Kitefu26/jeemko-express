@@ -1,7 +1,8 @@
 abstract final class AppRoutes {
   static const welcome = '/welcome';
-  static const login = '/login';
-  static const register = '/register';
+  static const authPhone = '/auth/phone';
+  static const authOtp = '/auth/otp';
+  static const authCompleteProfile = '/auth/complete-profile';
   static const sessionSplash = '/session';
   static const adminUnsupported = '/admin-not-supported';
 

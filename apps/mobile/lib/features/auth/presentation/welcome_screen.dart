@@ -58,13 +58,8 @@ class WelcomeScreen extends StatelessWidget {
                           ),
                           const SizedBox(height: 22),
                           PrimaryButton(
-                            label: 'Créer un compte',
-                            onPressed: () => context.push(AppRoutes.register),
-                          ),
-                          const SizedBox(height: 10),
-                          SecondaryButton(
-                            label: 'Se connecter',
-                            onPressed: () => context.push(AppRoutes.login),
+                            label: 'Continuer avec mon numéro',
+                            onPressed: () => context.go(AppRoutes.authPhone),
                           ),
                           const SizedBox(height: 16),
                           Text(

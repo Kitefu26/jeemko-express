@@ -1,6 +1,7 @@
 import 'package:flutter_test/flutter_test.dart';
 import 'package:jeemko_express/features/auth/domain/app_user.dart';
 import 'package:jeemko_express/features/auth/domain/auth_session.dart';
+import 'package:jeemko_express/features/auth/domain/otp_auth.dart';
 
 void main() {
   final userJson = <String, Object?>{
@@ -39,5 +40,28 @@ void main() {
       () => AppUser.fromJson({...userJson, 'status': 'UNKNOWN'}),
       throwsFormatException,
     );
+  });
+
+  test('parses OTP request and both verification branches strictly', () {
+    final request = OtpRequestResult.fromJson({
+      'message': 'Code envoyé.',
+      'expiresInSeconds': 300,
+      'resendAfterSeconds': 60,
+    });
+    expect(request.resendAfterSeconds, 60);
+
+    final existing = OtpVerificationResult.fromJson({
+      'needsProfile': false,
+      'user': userJson,
+      'accessToken': 'access',
+      'refreshToken': 'refresh',
+    });
+    expect(existing, isA<ExistingOtpSession>());
+
+    final newcomer = OtpVerificationResult.fromJson({
+      'needsProfile': true,
+      'registrationToken': 'temporary-only',
+    });
+    expect(newcomer, isA<OtpProfileRequired>());
   });
 }

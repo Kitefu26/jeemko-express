@@ -31,7 +31,39 @@ void main() {
     );
   });
 
-  test('login saves both returned tokens', () async {
+  test('existing OTP session saves both returned tokens', () async {
+    publicDio.httpClientAdapter = QueueHttpAdapter(
+      (_) async => jsonResponse({
+        'needsProfile': false,
+        'user': _user,
+        'accessToken': 'access',
+        'refreshToken': 'refresh',
+      }, 201),
+    );
+
+    final result = await repository.verifyOtp(phone: 'phone', code: '123456');
+    expect(result, isNotNull);
+    expect(await storage.readAccessToken(), 'access');
+    expect(await storage.readRefreshToken(), 'refresh');
+  });
+
+  test(
+    'registrationToken is not persisted before profile completion',
+    () async {
+      publicDio.httpClientAdapter = QueueHttpAdapter(
+        (_) async => jsonResponse({
+          'needsProfile': true,
+          'registrationToken': 'temporary-registration-token',
+        }, 201),
+      );
+
+      await repository.verifyOtp(phone: 'phone', code: '123456');
+      expect(await storage.readAccessToken(), isNull);
+      expect(await storage.readRefreshToken(), isNull);
+    },
+  );
+
+  test('complete OTP registration saves the new CLIENT session', () async {
     publicDio.httpClientAdapter = QueueHttpAdapter(
       (_) async => jsonResponse({
         'user': _user,
@@ -40,8 +72,12 @@ void main() {
       }, 201),
     );
 
-    final user = await repository.login(phone: 'phone', password: 'password');
-    expect(user.firstName, 'Awa');
+    final user = await repository.completeOtpRegistration(
+      registrationToken: 'temporary-registration-token',
+      firstName: 'Awa',
+      lastName: 'Diallo',
+    );
+    expect(user.role.name, 'client');
     expect(await storage.readAccessToken(), 'access');
     expect(await storage.readRefreshToken(), 'refresh');
   });

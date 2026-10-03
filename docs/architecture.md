@@ -10,7 +10,7 @@
 
 ## Authentification OTP backend — Phase 1
 
-- Les endpoints `POST /auth/otp/request`, `POST /auth/otp/verify` et `POST /auth/otp/complete-registration` ajoutent le parcours téléphone + OTP côté backend. L'application Flutter reste temporairement sur téléphone + mot de passe ; les endpoints historiques `/auth/register` et `/auth/login` restent compatibles.
+- Les endpoints `POST /auth/otp/request`, `POST /auth/otp/verify` et `POST /auth/otp/complete-registration` fournissent le parcours téléphone + OTP. L'application Flutter utilise désormais ce parcours ; les endpoints historiques `/auth/register` et `/auth/login` restent compatibles côté backend.
 - Un challenge contient un code aléatoire de six chiffres valable cinq minutes, au plus cinq tentatives, et un délai de renvoi de 60 secondes. Le code est stocké uniquement sous forme de HMAC-SHA-256 avec `OTP_HASH_SECRET`, lié à l'identifiant du challenge et au téléphone.
 - Les demandes sont limitées à cinq par téléphone et vingt par empreinte HMAC d'adresse IP sur quinze minutes. Les limites répondent `429` sans indiquer si le compte existe.
 - Un CLIENT ou DRIVER existant et `ACTIVE` reçoit la session JWT/refresh habituelle. Les comptes `SUSPENDED` ou `DISABLED` sont refusés ; un ADMIN reste exclusivement authentifié par mot de passe.
@@ -25,6 +25,14 @@
 - La configuration repose sur `ORANGE_SMS_CLIENT_ID`, `ORANGE_SMS_CLIENT_SECRET`, `ORANGE_SMS_SENDER_ADDRESS` et `ORANGE_SMS_SENDER_NAME`. Aucune valeur secrète n'est versionnée et aucun code OTP, secret client ou access token Orange n'est journalisé.
 - La conversion vers le format international sénégalais est limitée à l'appel Orange et ne modifie jamais `users.phone`. Les erreurs fournisseur sont classées côté backend puis exposées par `/auth/otp/request` sous une erreur générique, sans information permettant l'énumération des comptes.
 - Le passage en production nécessite la validation de l'application Orange, un bundle SMS actif et la validation/whitelist du sender name par Orange Sénégal.
+
+## Authentification OTP mobile — Phase 2
+
+- Le parcours Flutter normal est désormais `Welcome → téléphone → OTP`. Les anciens écrans téléphone/mot de passe ne sont plus exposés par le routeur de production ; l'authentification password reste disponible uniquement côté backend pendant la transition et pour l'administration.
+- Une vérification OTP d'un CLIENT ou DRIVER existant réutilise la session JWT/refresh, le stockage sécurisé, la restauration `/auth/me`, le refresh single-flight et le logout existants. Un ADMIN inattendu reste dirigé vers la protection mobile dédiée.
+- Un téléphone inconnu passe par `/auth/complete-profile` avec prénom, nom et email facultatif. Le backend reste seul responsable de créer le rôle CLIENT et Flutter ne propose aucun choix de rôle.
+- Le `registrationToken` reste uniquement dans l'état Riverpod du flow et n'est jamais persisté. Une interruption avant la finalisation impose une nouvelle vérification OTP.
+- Le countdown de renvoi utilise `resendAfterSeconds`. Flutter ne connaît ni Orange SMS, ni ses credentials, ni son OAuth : toute livraison SMS reste une responsabilité backend.
 
 ## Maquette UI/UX
 
@@ -42,7 +50,7 @@
 - Le design system Flutter traduit les couleurs, la typographie, les espacements, les rayons et les composants de base validés dans `docs/design/design-system.md`.
 - `Dio` fournit un client HTTP centralisé. `API_BASE_URL` est fourni par `--dart-define` et utilise `http://10.0.2.2:3000` comme valeur de développement pour l'émulateur Android.
 - Les access et refresh tokens sont stockés avec `flutter_secure_storage` derrière une abstraction testable ; aucun JWT n'est stocké dans `SharedPreferences`.
-- Welcome, Login et Register sont connectés au backend réel. Register ne connecte pas automatiquement le nouveau compte.
+- Welcome et les écrans téléphone, OTP et finalisation du profil sont connectés au backend réel. Les écrans password historiques ne sont plus routés dans l'expérience mobile de production.
 - L'application restaure la session avec `/auth/me`, sans utiliser le JWT comme profil utilisateur.
 - Dio ajoute le Bearer aux requêtes protégées et effectue un refresh single-flight : plusieurs `401` simultanés déclenchent une seule rotation, puis chaque requête est rejouée au maximum une fois.
 - Un refresh échoué nettoie la session locale. Le logout tente la révocation backend et nettoie toujours les tokens locaux, même si le serveur est inaccessible.

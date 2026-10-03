@@ -8,6 +8,8 @@ import 'package:jeemko_express/app/theme/app_colors.dart';
 import 'package:jeemko_express/core/constants/app_routes.dart';
 import 'package:jeemko_express/core/storage/secure_token_storage.dart';
 import 'package:jeemko_express/core/storage/token_storage.dart';
+import 'package:jeemko_express/features/auth/domain/auth_state.dart';
+import 'package:jeemko_express/features/auth/presentation/controllers/otp_flow_controller.dart';
 import 'package:jeemko_express/features/driver/data/driver_api.dart';
 
 void main() {
@@ -38,24 +40,15 @@ void main() {
     expect(find.text('Rapide  •  Fiable  •  Partout à Dakar'), findsOneWidget);
   });
 
-  testWidgets('Welcome navigue vers Login', (tester) async {
+  testWidgets('Welcome navigue vers la saisie téléphone OTP', (tester) async {
     await pumpApp(tester);
 
-    await tester.tap(find.text('Se connecter'));
+    await tester.tap(find.text('Continuer avec mon numéro'));
     await tester.pumpAndSettle();
 
-    expect(find.text('Heureux de vous revoir.'), findsOneWidget);
+    expect(find.text('Votre numéro suffit.'), findsOneWidget);
     expect(find.text('Téléphone'), findsOneWidget);
-  });
-
-  testWidgets('Welcome navigue vers Register', (tester) async {
-    await pumpApp(tester);
-
-    await tester.tap(find.text('Créer un compte'));
-    await tester.pumpAndSettle();
-
-    expect(find.text('Bienvenue chez Jeem’ko'), findsOneWidget);
-    expect(find.text('Email (optionnel)'), findsOneWidget);
+    expect(find.textContaining('Mot de passe'), findsNothing);
   });
 
   testWidgets('le thème applique les couleurs principales', (tester) async {
@@ -65,6 +58,27 @@ void main() {
     final theme = Theme.of(context);
     expect(theme.colorScheme.primary, AppColors.primary);
     expect(theme.scaffoldBackgroundColor, AppColors.background);
+  });
+
+  testWidgets('les routes OTP exigent leur état temporaire en mémoire', (
+    tester,
+  ) async {
+    final router = createAppRouter(
+      initialLocation: AppRoutes.authCompleteProfile,
+      readAuthState: () => const AuthState.unauthenticated(),
+      readOtpFlowState: () => const OtpFlowState(),
+    );
+    addTearDown(router.dispose);
+    await tester.pumpWidget(
+      ProviderScope(
+        overrides: [
+          tokenStorageProvider.overrideWithValue(InMemoryTokenStorage()),
+        ],
+        child: JeemkoApp(router: router),
+      ),
+    );
+    await tester.pumpAndSettle();
+    expect(router.state.uri.path, AppRoutes.authPhone);
   });
 
   testWidgets('le shell Client possède quatre destinations', (tester) async {
@@ -102,8 +116,9 @@ void main() {
 
     for (final route in [
       AppRoutes.welcome,
-      AppRoutes.login,
-      AppRoutes.register,
+      AppRoutes.authPhone,
+      AppRoutes.authOtp,
+      AppRoutes.authCompleteProfile,
       AppRoutes.clientHome,
       AppRoutes.driverCourses,
     ]) {

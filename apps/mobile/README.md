@@ -75,8 +75,12 @@ Les modèles `AppUser`, `UserRole`, `UserStatus` et `AuthSession` parsèrent str
 
 ## Authentification mobile
 
-- Register crée le compte sans ouvrir automatiquement une session.
-- Login sauvegarde uniquement les access et refresh tokens dans le stockage sécurisé.
+- Le parcours mobile de production est OTP-only : téléphone, code à six chiffres, puis ouverture de session pour un CLIENT ou DRIVER existant.
+- Un nouveau téléphone reçoit un `registrationToken` temporaire et complète prénom, nom et email facultatif. Le backend crée exclusivement un CLIENT ; aucun mot de passe ni choix de rôle n'est présenté.
+- Le `registrationToken` reste uniquement dans l'état Riverpod en mémoire. Il n'est jamais écrit dans le stockage persistant et une fermeture avant finalisation impose de recommencer l'OTP.
+- Le renvoi respecte le countdown fourni par `resendAfterSeconds`. Le backend reste l'autorité pour les limites et l'invalidation de l'ancien code.
+- Flutter appelle uniquement le backend OTP et ne contient aucune configuration, credential ou logique OAuth Orange SMS.
+- Après vérification ou inscription OTP, les access et refresh tokens suivent exactement le pipeline de session existant et sont sauvegardés dans le stockage sécurisé.
 - `/auth/me` recharge le profil complet depuis PostgreSQL au démarrage.
 - Un seul refresh peut être exécuté à la fois : les requêtes concurrentes partagent la même future, ce qui protège la rotation du refresh token.
 - Après un refresh réussi, les deux nouveaux tokens sont sauvegardés et la requête initiale est rejouée une seule fois.
@@ -88,7 +92,7 @@ Les modèles `AppUser`, `UserRole`, `UserStatus` et `AuthSession` parsèrent str
 
 ## Routes disponibles
 
-- `/welcome`, `/login`, `/register` ;
+- `/welcome`, `/auth/phone`, `/auth/otp`, `/auth/complete-profile` ;
 - `/client/home`, `/client/deliveries`, `/client/deliveries/new`, `/client/deliveries/:id`, `/client/notifications`, `/client/profile` ;
 - `/driver/courses`, `/driver/active`, `/driver/notifications`, `/driver/profile` ;
 - `/dev/client`, `/dev/driver` : raccourcis disponibles uniquement dans les builds de développement ; ils sont absents des builds de production.

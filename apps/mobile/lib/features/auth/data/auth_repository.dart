@@ -5,6 +5,8 @@ import '../../../core/network/authenticated_client.dart';
 import '../../../core/storage/secure_token_storage.dart';
 import '../../../core/storage/token_storage.dart';
 import '../domain/app_user.dart';
+import '../domain/auth_session.dart';
+import '../domain/otp_auth.dart';
 import 'auth_api.dart';
 
 final authRepositoryProvider = Provider<AuthRepository>((ref) {
@@ -26,6 +28,36 @@ final class AuthRepository {
   final AuthenticatedClient _authenticatedClient;
   final TokenStorage _tokenStorage;
 
+  Future<OtpRequestResult> requestOtp({required String phone}) =>
+      _authApi.requestOtp(phone: phone);
+
+  Future<OtpVerificationResult> verifyOtp({
+    required String phone,
+    required String code,
+  }) async {
+    final result = await _authApi.verifyOtp(phone: phone, code: code);
+    if (result case ExistingOtpSession(:final session)) {
+      await _saveSession(session);
+    }
+    return result;
+  }
+
+  Future<AppUser> completeOtpRegistration({
+    required String registrationToken,
+    required String firstName,
+    required String lastName,
+    String? email,
+  }) async {
+    final session = await _authApi.completeOtpRegistration(
+      registrationToken: registrationToken,
+      firstName: firstName,
+      lastName: lastName,
+      email: email,
+    );
+    await _saveSession(session);
+    return session.user;
+  }
+
   Future<AppUser> register({
     required String firstName,
     required String lastName,
@@ -45,12 +77,14 @@ final class AuthRepository {
     required String password,
   }) async {
     final session = await _authApi.login(phone: phone, password: password);
-    await _tokenStorage.writeTokens(
-      accessToken: session.accessToken,
-      refreshToken: session.refreshToken,
-    );
+    await _saveSession(session);
     return session.user;
   }
+
+  Future<void> _saveSession(AuthSession session) => _tokenStorage.writeTokens(
+    accessToken: session.accessToken,
+    refreshToken: session.refreshToken,
+  );
 
   Future<AppUser> me() async {
     final response = await _authenticatedClient.dio.get<Object?>('/auth/me');

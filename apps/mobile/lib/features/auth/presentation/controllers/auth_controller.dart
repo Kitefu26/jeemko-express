@@ -79,6 +79,10 @@ final class AuthController extends Notifier<AuthState> {
     state = const AuthState.unauthenticated();
   }
 
+  void establishSession(AppUser user) {
+    state = AuthState.authenticated(_requireActive(user));
+  }
+
   void expireSession() {
     state = const AuthState.unauthenticated(
       errorMessage: 'Votre session a expiré. Veuillez vous reconnecter.',

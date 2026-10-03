@@ -8,9 +8,11 @@ import '../../core/widgets/app_layout.dart';
 import '../../features/auth/domain/auth_state.dart';
 import '../../features/auth/domain/app_user.dart';
 import '../../features/auth/presentation/admin_unsupported_screen.dart';
+import '../../features/auth/presentation/complete_profile_screen.dart';
 import '../../features/auth/presentation/controllers/auth_controller.dart';
-import '../../features/auth/presentation/login_screen.dart';
-import '../../features/auth/presentation/register_screen.dart';
+import '../../features/auth/presentation/controllers/otp_flow_controller.dart';
+import '../../features/auth/presentation/otp_verification_screen.dart';
+import '../../features/auth/presentation/phone_auth_screen.dart';
 import '../../features/auth/presentation/session_splash_screen.dart';
 import '../../features/auth/presentation/welcome_screen.dart';
 import '../../features/client/presentation/client_shell.dart';
@@ -30,9 +32,11 @@ import '../../features/tracking/presentation/client_tracking_screen.dart';
 final appRouterProvider = Provider<GoRouter>((ref) {
   final refresh = _RouterRefreshNotifier();
   ref.listen(authControllerProvider, (_, _) => refresh.notify());
+  ref.listen(otpFlowControllerProvider, (_, _) => refresh.notify());
   ref.onDispose(refresh.dispose);
   final router = createAppRouter(
     readAuthState: () => ref.read(authControllerProvider),
+    readOtpFlowState: () => ref.read(otpFlowControllerProvider),
     refreshListenable: refresh,
   );
   ref.onDispose(router.dispose);
@@ -42,6 +46,7 @@ final appRouterProvider = Provider<GoRouter>((ref) {
 GoRouter createAppRouter({
   String initialLocation = AppRoutes.welcome,
   AuthState Function()? readAuthState,
+  OtpFlowState Function()? readOtpFlowState,
   Listenable? refreshListenable,
 }) {
   return GoRouter(
@@ -49,8 +54,11 @@ GoRouter createAppRouter({
     refreshListenable: refreshListenable,
     redirect: readAuthState == null
         ? null
-        : (context, routerState) =>
-              _authRedirect(readAuthState(), routerState.uri.path),
+        : (context, routerState) => _authRedirect(
+            readAuthState(),
+            readOtpFlowState?.call(),
+            routerState.uri.path,
+          ),
     routes: [
       GoRoute(path: '/', redirect: (context, state) => AppRoutes.welcome),
       GoRoute(
@@ -58,12 +66,16 @@ GoRouter createAppRouter({
         builder: (context, state) => const WelcomeScreen(),
       ),
       GoRoute(
-        path: AppRoutes.login,
-        builder: (context, state) => const LoginScreen(),
+        path: AppRoutes.authPhone,
+        builder: (context, state) => const PhoneAuthScreen(),
       ),
       GoRoute(
-        path: AppRoutes.register,
-        builder: (context, state) => const RegisterScreen(),
+        path: AppRoutes.authOtp,
+        builder: (context, state) => const OtpVerificationScreen(),
+      ),
+      GoRoute(
+        path: AppRoutes.authCompleteProfile,
+        builder: (context, state) => const CompleteProfileScreen(),
       ),
       GoRoute(
         path: AppRoutes.sessionSplash,
@@ -92,7 +104,7 @@ GoRouter createAppRouter({
   );
 }
 
-String? _authRedirect(AuthState auth, String path) {
+String? _authRedirect(AuthState auth, OtpFlowState? otpFlow, String path) {
   if (kDebugMode &&
       (path == AppRoutes.devClient || path == AppRoutes.devDriver)) {
     return null;
@@ -102,8 +114,20 @@ String? _authRedirect(AuthState auth, String path) {
   }
   if (auth.status == AuthStatus.authenticating) return null;
 
-  const publicRoutes = {AppRoutes.welcome, AppRoutes.login, AppRoutes.register};
+  const publicRoutes = {
+    AppRoutes.welcome,
+    AppRoutes.authPhone,
+    AppRoutes.authOtp,
+    AppRoutes.authCompleteProfile,
+  };
   if (auth.status == AuthStatus.unauthenticated) {
+    if (path == AppRoutes.authOtp && otpFlow?.phone == null) {
+      return AppRoutes.authPhone;
+    }
+    if (path == AppRoutes.authCompleteProfile &&
+        otpFlow?.registrationToken == null) {
+      return AppRoutes.authPhone;
+    }
     return publicRoutes.contains(path) ? null : AppRoutes.welcome;
   }
 

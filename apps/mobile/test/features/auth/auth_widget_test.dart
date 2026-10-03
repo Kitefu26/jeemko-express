@@ -1,14 +1,13 @@
+import 'dart:async';
+
+import 'package:dio/dio.dart';
 import 'package:flutter/material.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:jeemko_express/app/app.dart';
-import 'package:jeemko_express/app/router/app_router.dart';
-import 'package:jeemko_express/core/constants/app_routes.dart';
 import 'package:jeemko_express/core/network/api_client.dart';
 import 'package:jeemko_express/core/storage/secure_token_storage.dart';
 import 'package:jeemko_express/core/storage/token_storage.dart';
-import 'package:jeemko_express/features/auth/domain/app_user.dart';
-import 'package:jeemko_express/features/auth/domain/auth_state.dart';
 import 'package:jeemko_express/features/deliveries/data/deliveries_api.dart';
 import 'package:jeemko_express/features/driver/data/driver_api.dart';
 import 'package:jeemko_express/features/notifications/data/notifications_api.dart';
@@ -16,209 +15,261 @@ import 'package:jeemko_express/features/notifications/data/notifications_api.dar
 import '../../helpers/queue_http_adapter.dart';
 
 void main() {
-  Future<void> pumpWithApi(WidgetTester tester, RequestHandler handler) async {
+  Future<InMemoryTokenStorage> pumpWithApi(
+    WidgetTester tester,
+    RequestHandler handler,
+  ) async {
     final dio = ApiClient.create(baseUrl: 'http://test');
     dio.httpClientAdapter = QueueHttpAdapter(handler);
+    final storage = InMemoryTokenStorage();
     await tester.pumpWidget(
       ProviderScope(
         overrides: [
           dioProvider.overrideWithValue(dio),
-          tokenStorageProvider.overrideWithValue(InMemoryTokenStorage()),
+          tokenStorageProvider.overrideWithValue(storage),
+          deliveriesProvider.overrideWith((_) async => const []),
+          driverDeliveriesProvider.overrideWith((_) async => const []),
           unreadNotificationsCountProvider.overrideWith((_) async => 0),
         ],
         child: const JeemkoApp(),
       ),
     );
     await tester.pumpAndSettle();
+    return storage;
   }
 
-  testWidgets('login validates empty fields', (tester) async {
+  testWidgets('Welcome opens the OTP phone flow without password fields', (
+    tester,
+  ) async {
     await pumpWithApi(tester, (_) async => jsonResponse({}, 500));
-    await tester.tap(find.text('Se connecter'));
-    await tester.pumpAndSettle();
-    await tester.tap(find.text('Se connecter'));
-    await tester.pump();
+    expect(find.text('Continuer avec mon numéro'), findsOneWidget);
 
-    expect(find.text('Le téléphone est obligatoire.'), findsOneWidget);
-    expect(find.text('Le mot de passe est obligatoire.'), findsOneWidget);
+    await tester.tap(find.text('Continuer avec mon numéro'));
+    await tester.pumpAndSettle();
+
+    expect(find.text('Téléphone'), findsOneWidget);
+    expect(find.textContaining('Mot de passe'), findsNothing);
+    expect(find.text('Continuer'), findsOneWidget);
   });
 
-  testWidgets('successful CLIENT login opens the Client shell', (tester) async {
-    await pumpWithApi(tester, (options) async {
-      expect(options.path, '/auth/login');
-      return jsonResponse(_session('CLIENT'), 201);
+  testWidgets('existing CLIENT completes OTP and opens Client Home', (
+    tester,
+  ) async {
+    var call = 0;
+    final storage = await pumpWithApi(tester, (options) async {
+      call += 1;
+      if (call == 1) return _requestResponse();
+      expect(options.path, '/auth/otp/verify');
+      return jsonResponse({'needsProfile': false, ..._session('CLIENT')}, 201);
     });
-    await tester.tap(find.text('Se connecter'));
-    await tester.pumpAndSettle();
-    await _fillLogin(tester);
-    await tester.tap(find.widgetWithText(FilledButton, 'Se connecter'));
-    await tester.pumpAndSettle();
+
+    await _openOtp(tester);
+    await _enterCodeAndVerify(tester);
 
     expect(find.text('Accueil'), findsWidgets);
     expect(find.text('Livraisons'), findsOneWidget);
+    expect(await storage.readAccessToken(), 'access');
+    expect(await storage.readRefreshToken(), 'refresh');
   });
 
-  testWidgets('successful DRIVER login opens the Driver shell', (tester) async {
-    await pumpWithApi(
-      tester,
-      (_) async => jsonResponse(_session('DRIVER'), 201),
-    );
-    await tester.tap(find.text('Se connecter'));
-    await tester.pumpAndSettle();
-    await _fillLogin(tester);
-    await tester.tap(find.widgetWithText(FilledButton, 'Se connecter'));
-    await tester.pumpAndSettle();
+  testWidgets('OTP field accepts exactly six digits', (tester) async {
+    await pumpWithApi(tester, (_) async => _requestResponse());
+    await _openOtp(tester);
+    await tester.enterText(find.byType(TextFormField), '123');
+    await tester.tap(find.widgetWithText(FilledButton, 'Vérifier'));
+    await tester.pump();
+    expect(find.text('Saisissez les 6 chiffres du code.'), findsOneWidget);
+  });
+
+  testWidgets('existing DRIVER completes OTP and opens Driver Courses', (
+    tester,
+  ) async {
+    var call = 0;
+    await pumpWithApi(tester, (_) async {
+      call += 1;
+      return call == 1
+          ? _requestResponse()
+          : jsonResponse({'needsProfile': false, ..._session('DRIVER')}, 201);
+    });
+
+    await _openOtp(tester);
+    await _enterCodeAndVerify(tester);
 
     expect(find.text('Courses'), findsWidgets);
     expect(find.text('Course active'), findsOneWidget);
   });
 
-  testWidgets('invalid credentials show a safe error', (tester) async {
-    await pumpWithApi(
-      tester,
-      (_) async => jsonResponse({'message': 'Identifiants incorrects'}, 401),
-    );
-    await tester.tap(find.text('Se connecter'));
-    await tester.pumpAndSettle();
-    await _fillLogin(tester);
-    await tester.tap(find.widgetWithText(FilledButton, 'Se connecter'));
-    await tester.pumpAndSettle();
+  testWidgets('new phone completes profile as CLIENT without password', (
+    tester,
+  ) async {
+    var call = 0;
+    await pumpWithApi(tester, (options) async {
+      call += 1;
+      if (call == 1) return _requestResponse();
+      if (call == 2) {
+        return jsonResponse({
+          'needsProfile': true,
+          'registrationToken': 'temporary-registration-token',
+        }, 201);
+      }
+      expect(options.path, '/auth/otp/complete-registration');
+      expect((options.data as Map).containsKey('phone'), isFalse);
+      expect((options.data as Map).containsKey('password'), isFalse);
+      return jsonResponse(_session('CLIENT'), 201);
+    });
 
-    expect(find.text('Téléphone ou mot de passe incorrect.'), findsOneWidget);
-  });
+    await _openOtp(tester);
+    await _enterCodeAndVerify(tester);
+    expect(find.text('Finalisez votre compte'), findsOneWidget);
+    expect(find.textContaining('Mot de passe'), findsNothing);
 
-  testWidgets('register validates password confirmation', (tester) async {
-    await pumpWithApi(tester, (_) async => jsonResponse(_user('CLIENT'), 201));
-    await tester.tap(find.text('Créer un compte'));
-    await tester.pumpAndSettle();
+    await tester.tap(find.widgetWithText(FilledButton, 'Continuer'));
+    await tester.pump();
+    expect(find.text('Champ obligatoire.'), findsNWidgets(2));
+
     final fields = find.byType(TextFormField);
     await tester.enterText(fields.at(0), 'Awa');
     await tester.enterText(fields.at(1), 'Diallo');
-    await tester.enterText(fields.at(2), '+221770000000');
-    await tester.enterText(fields.at(4), 'password');
-    await tester.enterText(fields.at(5), 'different');
-    await tester.tap(find.text('Créer mon compte'));
-    await tester.pump();
-
-    expect(
-      find.text('Les mots de passe ne correspondent pas.'),
-      findsOneWidget,
-    );
-  });
-
-  testWidgets('register conflict is displayed', (tester) async {
-    await pumpWithApi(
-      tester,
-      (_) async => jsonResponse({'message': 'Existe déjà'}, 409),
-    );
-    await tester.tap(find.text('Créer un compte'));
-    await tester.pumpAndSettle();
-    await _fillRegister(tester);
-    await tester.tap(find.text('Créer mon compte'));
+    await tester.tap(find.widgetWithText(FilledButton, 'Continuer'));
     await tester.pumpAndSettle();
 
-    expect(
-      find.text('Un compte utilise déjà ces informations.'),
-      findsOneWidget,
-    );
+    expect(find.text('Accueil'), findsWidgets);
   });
 
-  testWidgets('register success returns to Login without auto-login', (
+  testWidgets('invalid code and inactive account show safe OTP errors', (
     tester,
   ) async {
-    await pumpWithApi(tester, (_) async => jsonResponse(_user('CLIENT'), 201));
-    await tester.tap(find.text('Créer un compte'));
-    await tester.pumpAndSettle();
-    await _fillRegister(tester);
-    await tester.tap(find.text('Créer mon compte'));
-    await tester.pumpAndSettle();
-
-    expect(find.text('Heureux de vous revoir.'), findsOneWidget);
-  });
-
-  testWidgets('role routing protects Client, Driver and Admin destinations', (
-    tester,
-  ) async {
-    for (final entry in <(AuthState, String, String)>[
-      (
-        AuthState.authenticated(_appUser(UserRole.client)),
-        AppRoutes.driverCourses,
-        'Accueil',
-      ),
-      (
-        AuthState.authenticated(_appUser(UserRole.driver)),
-        AppRoutes.clientHome,
-        'Courses',
-      ),
-      (
-        AuthState.authenticated(_appUser(UserRole.admin)),
-        AppRoutes.clientHome,
-        'Compte administrateur',
-      ),
-      (
-        const AuthState.unauthenticated(),
-        AppRoutes.clientHome,
-        'Vos livraisons,',
-      ),
+    for (final response in [
+      jsonResponse({'message': 'Code invalide ou expiré'}, 401),
+      jsonResponse({'message': 'Compte suspendu'}, 403),
     ]) {
-      final router = createAppRouter(
-        initialLocation: entry.$2,
-        readAuthState: () => entry.$1,
-      );
-      await tester.pumpWidget(
-        ProviderScope(
-          overrides: [
-            deliveriesProvider.overrideWith((ref) async => const []),
-            driverDeliveriesProvider.overrideWith((ref) async => const []),
-          ],
-          child: JeemkoApp(router: router),
+      var call = 0;
+      await pumpWithApi(tester, (_) async {
+        call += 1;
+        return call == 1 ? _requestResponse() : response;
+      });
+      await _openOtp(tester);
+      await _enterCodeAndVerify(tester);
+      expect(
+        find.text(
+          response.statusCode == 401
+              ? 'Ce code est invalide ou a expiré.'
+              : 'Ce compte ne peut pas se connecter.',
         ),
+        findsOneWidget,
       );
-      await tester.pumpAndSettle();
-      expect(find.text(entry.$3), findsWidgets);
-      router.dispose();
+      await tester.pumpWidget(const SizedBox.shrink());
+      await tester.pump();
     }
   });
+
+  testWidgets(
+    'request loading and 429 are handled without account disclosure',
+    (tester) async {
+      final gate = Completer<void>();
+      await pumpWithApi(tester, (_) async {
+        await gate.future;
+        return _requestResponse();
+      });
+      await tester.tap(find.text('Continuer avec mon numéro'));
+      await tester.pumpAndSettle();
+      await tester.enterText(find.byType(TextFormField), '+221770000000');
+      await tester.tap(find.widgetWithText(FilledButton, 'Continuer'));
+      await tester.pump();
+      expect(find.text('Envoi…'), findsOneWidget);
+      gate.complete();
+      await tester.pumpAndSettle();
+
+      await tester.pumpWidget(const SizedBox.shrink());
+      await tester.pump();
+
+      await pumpWithApi(
+        tester,
+        (_) async => jsonResponse({'message': 'Rate limit'}, 429),
+      );
+      await tester.tap(find.text('Continuer avec mon numéro'));
+      await tester.pumpAndSettle();
+      await tester.enterText(find.byType(TextFormField), '+221770000000');
+      await tester.tap(find.widgetWithText(FilledButton, 'Continuer'));
+      await tester.pumpAndSettle();
+      expect(
+        find.text('Trop de demandes. Patientez avant de réessayer.'),
+        findsOneWidget,
+      );
+    },
+  );
+
+  testWidgets('resend waits for countdown and modifying phone resets flow', (
+    tester,
+  ) async {
+    var requestCount = 0;
+    await pumpWithApi(tester, (options) async {
+      expect(options.path, '/auth/otp/request');
+      requestCount += 1;
+      return _requestResponse(resendAfterSeconds: 1);
+    });
+
+    await _openOtp(tester);
+    expect(find.text('Renvoyer le code dans 00:01'), findsOneWidget);
+    await tester.pump(const Duration(seconds: 1));
+    expect(find.text('Renvoyer le code'), findsOneWidget);
+    await tester.tap(find.widgetWithText(TextButton, 'Renvoyer le code'));
+    await tester.pumpAndSettle();
+    expect(requestCount, 2);
+
+    await tester.tap(find.text('Modifier le numéro'));
+    await tester.pumpAndSettle();
+    expect(find.text('Votre numéro suffit.'), findsOneWidget);
+  });
+
+  testWidgets('unexpected ADMIN OTP session keeps mobile protection', (
+    tester,
+  ) async {
+    var call = 0;
+    await pumpWithApi(tester, (_) async {
+      call += 1;
+      return call == 1
+          ? _requestResponse()
+          : jsonResponse({'needsProfile': false, ..._session('ADMIN')}, 201);
+    });
+    await _openOtp(tester);
+    await _enterCodeAndVerify(tester);
+    expect(find.text('Compte administrateur'), findsOneWidget);
+  });
 }
 
-Future<void> _fillLogin(WidgetTester tester) async {
-  final fields = find.byType(TextFormField);
-  await tester.enterText(fields.at(0), '+221770000000');
-  await tester.enterText(fields.at(1), 'password');
+Future<void> _openOtp(WidgetTester tester) async {
+  await tester.tap(find.text('Continuer avec mon numéro'));
+  await tester.pumpAndSettle();
+  await tester.enterText(find.byType(TextFormField), '+221770000000');
+  await tester.tap(find.widgetWithText(FilledButton, 'Continuer'));
+  await tester.pumpAndSettle();
+  expect(find.text('Entrez votre code'), findsOneWidget);
 }
 
-Future<void> _fillRegister(WidgetTester tester) async {
-  final fields = find.byType(TextFormField);
-  await tester.enterText(fields.at(0), 'Awa');
-  await tester.enterText(fields.at(1), 'Diallo');
-  await tester.enterText(fields.at(2), '+221770000000');
-  await tester.enterText(fields.at(4), 'password');
-  await tester.enterText(fields.at(5), 'password');
+Future<void> _enterCodeAndVerify(WidgetTester tester) async {
+  await tester.enterText(find.byType(TextFormField), '123456');
+  await tester.tap(find.widgetWithText(FilledButton, 'Vérifier'));
+  await tester.pumpAndSettle();
 }
+
+ResponseBody _requestResponse({int resendAfterSeconds = 60}) => jsonResponse({
+  'message': 'Code envoyé.',
+  'expiresInSeconds': 300,
+  'resendAfterSeconds': resendAfterSeconds,
+}, 201);
 
 Map<String, Object?> _session(String role) => {
-  'user': _user(role),
+  'user': {
+    'id': '30000000-0000-4000-8000-000000000001',
+    'firstName': 'Awa',
+    'lastName': 'Diallo',
+    'phone': '+221770000000',
+    'email': null,
+    'role': role,
+    'status': 'ACTIVE',
+    'createdAt': '2026-09-23T00:00:00.000Z',
+  },
   'accessToken': 'access',
   'refreshToken': 'refresh',
 };
-
-Map<String, Object?> _user(String role) => {
-  'id': '30000000-0000-4000-8000-000000000001',
-  'firstName': 'Awa',
-  'lastName': 'Diallo',
-  'phone': '+221770000000',
-  'email': null,
-  'role': role,
-  'status': 'ACTIVE',
-  'createdAt': '2026-09-23T00:00:00.000Z',
-};
-
-AppUser _appUser(UserRole role) => AppUser(
-  id: 'id',
-  firstName: 'Awa',
-  lastName: 'Diallo',
-  phone: '+221770000000',
-  role: role,
-  status: UserStatus.active,
-  createdAt: DateTime.utc(2026),
-);

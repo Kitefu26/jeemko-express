@@ -61,7 +61,7 @@ class _RegisterScreenState extends ConsumerState<RegisterScreen> {
         content: Text('Compte créé. Vous pouvez maintenant vous connecter.'),
       ),
     );
-    context.go(AppRoutes.login);
+    context.go(AppRoutes.authPhone);
   }
 
   @override
