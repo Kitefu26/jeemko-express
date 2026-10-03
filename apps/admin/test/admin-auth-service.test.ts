@@ -9,6 +9,7 @@ import {
   type AuthBackendPort,
 } from "@/lib/auth/auth-backend";
 import type { AdminUser, AuthSession } from "@/lib/auth/types";
+import { deliveryFixture } from "@/test/delivery-fixture";
 
 const admin: AdminUser = {
   id: "30000000-0000-4000-8000-000000000001",
@@ -35,6 +36,8 @@ function backend(overrides: Partial<AuthBackendPort> = {}): AuthBackendPort {
     })),
     logout: vi.fn(async () => undefined),
     getAdminDeliveries: vi.fn(async () => []),
+    getAvailableDrivers: vi.fn(async () => []),
+    assignDriver: vi.fn(async () => deliveryFixture({ status: "ASSIGNED" })),
     ...overrides,
   };
 }

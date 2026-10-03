@@ -5,6 +5,10 @@ import {
   type DeliveryStatus,
 } from "@/lib/deliveries/types";
 import {
+  parseAvailableDrivers,
+  type AvailableDriver,
+} from "@/lib/drivers/types";
+import {
   parseSession,
   parseTokens,
   parseUser,
@@ -33,6 +37,12 @@ export interface AuthBackendPort {
     accessToken: string,
     status?: DeliveryStatus,
   ): Promise<AdminDelivery[]>;
+  getAvailableDrivers(accessToken: string): Promise<AvailableDriver[]>;
+  assignDriver(
+    accessToken: string,
+    deliveryId: string,
+    driverId: string,
+  ): Promise<AdminDelivery>;
 }
 
 export class AuthBackend implements AuthBackendPort {
@@ -83,6 +93,29 @@ export class AuthBackend implements AuthBackendPort {
     return parseAdminDeliveries(value);
   }
 
+  async getAvailableDrivers(accessToken: string): Promise<AvailableDriver[]> {
+    const value = await this.request("/admin/drivers/available", {
+      headers: { Authorization: `Bearer ${accessToken}` },
+    });
+    return parseAvailableDrivers(value);
+  }
+
+  async assignDriver(
+    accessToken: string,
+    deliveryId: string,
+    driverId: string,
+  ): Promise<AdminDelivery> {
+    const value = await this.request(
+      `/admin/deliveries/${encodeURIComponent(deliveryId)}/assign`,
+      {
+        method: "PATCH",
+        headers: { Authorization: `Bearer ${accessToken}` },
+        body: JSON.stringify({ driverId }),
+      },
+    );
+    return parseAdminDeliveries([value])[0];
+  }
+
   private async request(path: string, init: RequestInit = {}): Promise<unknown> {
     let response: Response;
     try {
@@ -101,7 +134,13 @@ export class AuthBackend implements AuthBackendPort {
 
     const payload = await response.json().catch(() => null);
     if (!response.ok) {
-      throw new BackendAuthError(response.status);
+      const message =
+        payload &&
+        typeof payload === "object" &&
+        typeof (payload as { message?: unknown }).message === "string"
+          ? (payload as { message: string }).message
+          : "Backend request failed";
+      throw new BackendAuthError(response.status, message);
     }
     return payload;
   }

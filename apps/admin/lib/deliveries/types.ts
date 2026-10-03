@@ -62,6 +62,10 @@ export function isDeliveryStatus(value: unknown): value is DeliveryStatus {
   return DELIVERY_STATUSES.includes(value as DeliveryStatus);
 }
 
+export function isDeliveryAssignable(status: DeliveryStatus): boolean {
+  return status === "PENDING" || status === "CONFIRMED";
+}
+
 export function parseDeliveryStatus(value: unknown): DeliveryStatus {
   if (!isDeliveryStatus(value)) throw new TypeError("Invalid delivery status");
   return value;

@@ -43,7 +43,7 @@ Cette stratégie BFF est pragmatique pour le MVP et ne nécessite aucune modific
 - `/login` : authentification Admin réelle ;
 - `/admin` : dashboard calculé depuis les vraies livraisons retournées par `GET /admin/deliveries` ;
 - `/admin/deliveries` : liste réelle, filtres serveur par statut, recherche locale, actualisation et détail depuis la ligne sélectionnée ;
-- `/admin/drivers` : placeholder, conservé pour la Phase 3.
+- `/admin/drivers` : liste réelle des livreurs `AVAILABLE`, avec actualisation manuelle et états loading, empty et error/retry.
 
 ## Livraisons et statistiques
 
@@ -52,6 +52,14 @@ Cette stratégie BFF est pragmatique pour le MVP et ne nécessite aucune modific
 - Le backend ne fournit pas de route Admin de détail ni de relations client/localité dans cette réponse. Le panneau de détail affiche donc exclusivement les champs de l’entité sélectionnée : identifiants, adresses, destinataire, colis, prix snapshot, statut et timestamps.
 - Les compteurs sont calculés sans valeur fictive : total, `PENDING`, `DELIVERED`, et « En cours » défini par `ASSIGNED`, `ACCEPTED`, `PICKED_UP` ou `IN_TRANSIT`.
 - Les prix sont affichés en FCFA depuis le snapshot serveur ; ils ne sont jamais recalculés dans l’Admin.
+
+## Livreurs et affectation
+
+- Le BFF `/api/admin/drivers/available` consomme `GET /admin/drivers/available` et n’expose au navigateur que les données réellement retournées par le backend.
+- Une livraison `PENDING` ou `CONFIRMED` peut être affectée depuis la liste avec `PATCH /admin/deliveries/:deliveryId/assign`. Aucun autre statut ne présente cette action.
+- Après succès, la liste des livraisons et celle des livreurs disponibles sont rechargées. Le dashboard recalcule ses compteurs à partir des données serveur lors de son prochain chargement.
+- Un conflit `409` affiche un message explicite et recharge les deux listes sans réessai automatique.
+- L’affectation fait passer la livraison à `ASSIGNED`, mais le backend actuel conserve le livreur `AVAILABLE` jusqu’à son acceptation. L’Admin ne simule donc jamais un état `BUSY`.
 
 ## Vérifications
 

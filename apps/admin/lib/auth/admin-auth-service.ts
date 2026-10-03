@@ -13,6 +13,7 @@ import type {
   AdminDelivery,
   DeliveryStatus,
 } from "@/lib/deliveries/types";
+import type { AvailableDriver } from "@/lib/drivers/types";
 
 export class AdminAccessError extends Error {
   constructor(
@@ -31,6 +32,16 @@ export interface RestoredAdminSession {
 
 export interface AdminDeliveriesResult {
   deliveries: AdminDelivery[];
+  rotatedTokens?: AuthTokens;
+}
+
+export interface AvailableDriversResult {
+  drivers: AvailableDriver[];
+  rotatedTokens?: AuthTokens;
+}
+
+export interface AssignmentResult {
+  delivery: AdminDelivery;
   rotatedTokens?: AuthTokens;
 }
 
@@ -86,6 +97,32 @@ export class AdminAuthService {
       deliveries: result.value,
       rotatedTokens: result.rotatedTokens,
     };
+  }
+
+  async getAvailableDrivers(
+    accessToken: string,
+    refreshToken: string,
+  ): Promise<AvailableDriversResult> {
+    const result = await this.withRefresh(
+      accessToken,
+      refreshToken,
+      (token) => this.backend.getAvailableDrivers(token),
+    );
+    return { drivers: result.value, rotatedTokens: result.rotatedTokens };
+  }
+
+  async assignDriver(
+    accessToken: string,
+    refreshToken: string,
+    deliveryId: string,
+    driverId: string,
+  ): Promise<AssignmentResult> {
+    const result = await this.withRefresh(
+      accessToken,
+      refreshToken,
+      (token) => this.backend.assignDriver(token, deliveryId, driverId),
+    );
+    return { delivery: result.value, rotatedTokens: result.rotatedTokens };
   }
 
   async logout(accessToken: string, refreshToken: string): Promise<void> {

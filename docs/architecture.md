@@ -76,6 +76,13 @@
 - Les statistiques sont calculées depuis les livraisons réelles : total, `PENDING`, `DELIVERED`, et « En cours » pour `ASSIGNED`, `ACCEPTED`, `PICKED_UP` et `IN_TRANSIT`.
 - Les prix affichés sont les snapshots `deliveries.price`, formatés en XOF sans recalcul. La page Livreurs reste un placeholder jusqu'à la Phase 3.
 
+## Administration Next.js — Phase 3
+
+- `/admin/drivers` expose les profils réellement retournés par `GET /admin/drivers/available`, avec les états loading, empty, error/retry et une actualisation manuelle.
+- Depuis `/admin/deliveries`, seules les livraisons `PENDING` ou `CONFIRMED` proposent l’affectation d’un livreur. Le BFF transmet `PATCH /admin/deliveries/:deliveryId/assign` sans exposer les JWT au JavaScript navigateur et réutilise la rotation refresh single-flight.
+- Après une affectation réussie, les livraisons et les livreurs disponibles sont rechargés. Un conflit `409` déclenche le même rafraîchissement, affiche une erreur claire et n’est jamais rejoué automatiquement.
+- L’affectation passe la livraison à `ASSIGNED` avec `driverId` et `assignedAt`. Le backend conserve actuellement le livreur `AVAILABLE` jusqu’à son acceptation ; l’interface Admin ne force donc aucun état `BUSY`.
+
 ## Application mobile Flutter — Client Phase 3A
 
 - Le Client Home et l'onglet Livraisons utilisent `GET /deliveries/me` et présentent les états loading, empty, error et success avec rafraîchissement manuel.

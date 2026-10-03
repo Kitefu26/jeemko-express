@@ -9,5 +9,5 @@ import { useAdminDeliveries } from "@/lib/deliveries/use-admin-deliveries";
 export function DeliveriesPageClient({ initialDeliveryId }: { initialDeliveryId?: string }) {
   const [status, setStatus] = useState<DeliveryStatus>();
   const state = useAdminDeliveries(status);
-  return <DeliveriesView {...state} initialDeliveryId={initialDeliveryId} selectedStatus={status} onRetry={state.reload} onStatusChange={setStatus} />;
+  return <DeliveriesView {...state} initialDeliveryId={initialDeliveryId} selectedStatus={status} onDeliveriesChanged={state.reload} onRetry={state.reload} onStatusChange={setStatus} />;
 }

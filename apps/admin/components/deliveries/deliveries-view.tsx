@@ -1,15 +1,17 @@
 "use client";
 
-import { Eye, RefreshCw, Search } from "lucide-react";
+import { Eye, RefreshCw, Search, UserPlus } from "lucide-react";
 import { useMemo, useState } from "react";
 
 import { DeliveryDetail } from "@/components/deliveries/delivery-detail";
+import { DriverAssignmentDialog } from "@/components/deliveries/driver-assignment-dialog";
 import { StatusBadge } from "@/components/deliveries/status-badge";
 import { searchDeliveries } from "@/lib/deliveries/dashboard";
 import { formatDeliveryDate, formatXof, shortId } from "@/lib/deliveries/formatters";
 import {
   DELIVERY_STATUSES,
   DELIVERY_STATUS_META,
+  isDeliveryAssignable,
   type AdminDelivery,
   type DeliveryStatus,
 } from "@/lib/deliveries/types";
@@ -22,15 +24,21 @@ interface DeliveriesViewProps {
   initialDeliveryId?: string;
   onStatusChange(status?: DeliveryStatus): void;
   onRetry(): void;
+  onDeliveriesChanged?(): void;
 }
 
-export function DeliveriesView({ deliveries, selectedStatus, loading, error, initialDeliveryId, onStatusChange, onRetry }: DeliveriesViewProps) {
+export function DeliveriesView({ deliveries, selectedStatus, loading, error, initialDeliveryId, onStatusChange, onRetry, onDeliveriesChanged }: DeliveriesViewProps) {
   const [query, setQuery] = useState("");
   const [selectedId, setSelectedId] = useState<string | null>(initialDeliveryId ?? null);
+  const [assignmentId, setAssignmentId] = useState<string | null>(null);
   const filtered = useMemo(() => searchDeliveries(deliveries, query), [deliveries, query]);
   const selected = useMemo(
     () => deliveries.find((delivery) => delivery.id === selectedId) ?? null,
     [deliveries, selectedId],
+  );
+  const assignment = useMemo(
+    () => deliveries.find((delivery) => delivery.id === assignmentId) ?? null,
+    [assignmentId, deliveries],
   );
 
   return (
@@ -74,7 +82,7 @@ export function DeliveriesView({ deliveries, selectedStatus, loading, error, ini
                   <td><StatusBadge status={delivery.status} /></td>
                   <td title={delivery.driverId ?? undefined}>{delivery.driverId ? shortId(delivery.driverId) : "Non assigné"}</td>
                   <td>{formatDeliveryDate(delivery.createdAt)}</td>
-                  <td><button aria-label={`Voir ${delivery.trackingNumber}`} className="icon-button" onClick={() => setSelectedId(delivery.id)} type="button"><Eye size={18} /></button></td>
+                  <td><div className="row-actions"><button aria-label={`Voir ${delivery.trackingNumber}`} className="icon-button" onClick={() => setSelectedId(delivery.id)} type="button"><Eye size={18} /></button>{isDeliveryAssignable(delivery.status) && <button aria-label={`Affecter ${delivery.trackingNumber}`} className="assign-row-button" onClick={() => setAssignmentId(delivery.id)} type="button"><UserPlus size={16} /> Affecter</button>}</div></td>
                 </tr>
               ))}</tbody>
             </table>
@@ -82,6 +90,17 @@ export function DeliveriesView({ deliveries, selectedStatus, loading, error, ini
         </section>
       )}
       {selected && <DeliveryDetail delivery={selected} onClose={() => setSelectedId(null)} />}
+      {assignment && (
+        <DriverAssignmentDialog
+          delivery={assignment}
+          onClose={() => setAssignmentId(null)}
+          onConflict={() => onDeliveriesChanged?.()}
+          onSuccess={() => {
+            setAssignmentId(null);
+            onDeliveriesChanged?.();
+          }}
+        />
+      )}
     </>
   );
 }

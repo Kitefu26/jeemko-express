@@ -4,6 +4,10 @@ import {
   type AdminDelivery,
   type DeliveryStatus,
 } from "@/lib/deliveries/types";
+import {
+  parseAvailableDrivers,
+  type AvailableDriver,
+} from "@/lib/drivers/types";
 
 export class AdminApiError extends Error {
   constructor(
@@ -53,6 +57,26 @@ export class AdminApiClient {
     return parseAdminDeliveries(
       (body as { deliveries?: unknown } | null)?.deliveries,
     );
+  }
+
+  async getAvailableDrivers(): Promise<AvailableDriver[]> {
+    const body = await this.request("/api/admin/drivers/available");
+    return parseAvailableDrivers(
+      (body as { drivers?: unknown } | null)?.drivers,
+    );
+  }
+
+  async assignDriver(
+    deliveryId: string,
+    driverId: string,
+  ): Promise<AdminDelivery> {
+    const body = await this.request(
+      `/api/admin/deliveries/${encodeURIComponent(deliveryId)}/assign`,
+      { method: "PATCH", body: JSON.stringify({ driverId }) },
+    );
+    return parseAdminDeliveries([
+      (body as { delivery?: unknown } | null)?.delivery,
+    ])[0];
   }
 
   private async request(path: string, init?: RequestInit): Promise<unknown> {
