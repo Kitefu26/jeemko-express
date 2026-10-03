@@ -1,12 +1,6 @@
-import { PackageOpen } from "lucide-react";
+import { DeliveriesPageClient } from "@/components/deliveries/deliveries-page-client";
 
-export default function DeliveriesPlaceholderPage() {
-  return (
-    <section className="placeholder-page">
-      <span><PackageOpen size={30} /></span>
-      <p className="eyebrow">Phase suivante</p>
-      <h2>Gestion des livraisons</h2>
-      <p>La liste, les filtres et l’affectation des livreurs seront branchés sur les APIs réelles ultérieurement.</p>
-    </section>
-  );
+export default async function DeliveriesPage({ searchParams }: { searchParams: Promise<{ delivery?: string }> }) {
+  const { delivery } = await searchParams;
+  return <DeliveriesPageClient initialDeliveryId={delivery} />;
 }

@@ -1,5 +1,10 @@
 import { API_BASE_URL } from "@/lib/config";
 import {
+  parseAdminDeliveries,
+  type AdminDelivery,
+  type DeliveryStatus,
+} from "@/lib/deliveries/types";
+import {
   parseSession,
   parseTokens,
   parseUser,
@@ -24,6 +29,10 @@ export interface AuthBackendPort {
   me(accessToken: string): Promise<AdminUser>;
   refresh(refreshToken: string): Promise<AuthTokens>;
   logout(accessToken: string, refreshToken: string): Promise<void>;
+  getAdminDeliveries(
+    accessToken: string,
+    status?: DeliveryStatus,
+  ): Promise<AdminDelivery[]>;
 }
 
 export class AuthBackend implements AuthBackendPort {
@@ -61,6 +70,17 @@ export class AuthBackend implements AuthBackendPort {
       headers: { Authorization: `Bearer ${accessToken}` },
       body: JSON.stringify({ refreshToken }),
     });
+  }
+
+  async getAdminDeliveries(
+    accessToken: string,
+    status?: DeliveryStatus,
+  ): Promise<AdminDelivery[]> {
+    const search = status ? `?status=${encodeURIComponent(status)}` : "";
+    const value = await this.request(`/admin/deliveries${search}`, {
+      headers: { Authorization: `Bearer ${accessToken}` },
+    });
+    return parseAdminDeliveries(value);
   }
 
   private async request(path: string, init: RequestInit = {}): Promise<unknown> {

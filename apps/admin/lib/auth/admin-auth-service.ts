@@ -9,6 +9,10 @@ import type {
   AuthTokens,
   LoginCredentials,
 } from "@/lib/auth/types";
+import type {
+  AdminDelivery,
+  DeliveryStatus,
+} from "@/lib/deliveries/types";
 
 export class AdminAccessError extends Error {
   constructor(
@@ -22,6 +26,11 @@ export class AdminAccessError extends Error {
 
 export interface RestoredAdminSession {
   user: AdminUser;
+  rotatedTokens?: AuthTokens;
+}
+
+export interface AdminDeliveriesResult {
+  deliveries: AdminDelivery[];
   rotatedTokens?: AuthTokens;
 }
 
@@ -63,6 +72,22 @@ export class AdminAuthService {
     return { user, rotatedTokens };
   }
 
+  async getDeliveries(
+    accessToken: string,
+    refreshToken: string,
+    status?: DeliveryStatus,
+  ): Promise<AdminDeliveriesResult> {
+    const result = await this.withRefresh(
+      accessToken,
+      refreshToken,
+      (token) => this.backend.getAdminDeliveries(token, status),
+    );
+    return {
+      deliveries: result.value,
+      rotatedTokens: result.rotatedTokens,
+    };
+  }
+
   async logout(accessToken: string, refreshToken: string): Promise<void> {
     await this.backend.logout(accessToken, refreshToken);
   }
@@ -76,6 +101,26 @@ export class AdminAuthService {
       .finally(() => this.refreshFlights.delete(refreshToken));
     this.refreshFlights.set(refreshToken, refresh);
     return refresh;
+  }
+
+  private async withRefresh<T>(
+    accessToken: string,
+    refreshToken: string,
+    operation: (token: string) => Promise<T>,
+  ): Promise<{ value: T; rotatedTokens?: AuthTokens }> {
+    try {
+      return { value: await operation(accessToken) };
+    } catch (error) {
+      if (!(error instanceof BackendAuthError) || error.status !== 401) {
+        throw error;
+      }
+    }
+
+    const rotatedTokens = await this.refreshSingleFlight(refreshToken);
+    return {
+      value: await operation(rotatedTokens.accessToken),
+      rotatedTokens,
+    };
   }
 
   private assertAdmin(user: AdminUser): void {

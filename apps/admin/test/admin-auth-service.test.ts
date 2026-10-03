@@ -34,6 +34,7 @@ function backend(overrides: Partial<AuthBackendPort> = {}): AuthBackendPort {
       refreshToken: "new-refresh",
     })),
     logout: vi.fn(async () => undefined),
+    getAdminDeliveries: vi.fn(async () => []),
     ...overrides,
   };
 }
@@ -107,6 +108,22 @@ describe("AdminAuthService", () => {
     await expect(service.restore("access", "refresh")).rejects.toMatchObject({
       status: 401,
     });
+  });
+
+  it("reuses refresh rotation for an expired admin deliveries request", async () => {
+    const getAdminDeliveries = vi.fn(async (token: string) => {
+      if (token === "access") throw new BackendAuthError(401);
+      return [];
+    });
+    const service = new AdminAuthService(backend({ getAdminDeliveries }));
+    await expect(
+      service.getDeliveries("access", "refresh", "PENDING"),
+    ).resolves.toMatchObject({
+      deliveries: [],
+      rotatedTokens: { accessToken: "new-access" },
+    });
+    expect(getAdminDeliveries).toHaveBeenNthCalledWith(1, "access", "PENDING");
+    expect(getAdminDeliveries).toHaveBeenNthCalledWith(2, "new-access", "PENDING");
   });
 
   it("delegates logout with both tokens", async () => {

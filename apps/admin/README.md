@@ -41,9 +41,17 @@ Cette stratégie BFF est pragmatique pour le MVP et ne nécessite aucune modific
 ## Routes
 
 - `/login` : authentification Admin réelle ;
-- `/admin` : dashboard sans statistique fictive ;
-- `/admin/deliveries` : placeholder Phase 1 ;
-- `/admin/drivers` : placeholder Phase 1.
+- `/admin` : dashboard calculé depuis les vraies livraisons retournées par `GET /admin/deliveries` ;
+- `/admin/deliveries` : liste réelle, filtres serveur par statut, recherche locale, actualisation et détail depuis la ligne sélectionnée ;
+- `/admin/drivers` : placeholder, conservé pour la Phase 3.
+
+## Livraisons et statistiques
+
+- Le BFF `/api/admin/deliveries` transmet les cookies `HttpOnly` au backend sous forme de Bearer, avec le même mécanisme de rotation single-flight que la session Admin.
+- Les filtres utilisent le contrat backend `GET /admin/deliveries?status=...`. La recherche textuelle s’applique seulement aux données déjà chargées et ne crée aucun endpoint supplémentaire.
+- Le backend ne fournit pas de route Admin de détail ni de relations client/localité dans cette réponse. Le panneau de détail affiche donc exclusivement les champs de l’entité sélectionnée : identifiants, adresses, destinataire, colis, prix snapshot, statut et timestamps.
+- Les compteurs sont calculés sans valeur fictive : total, `PENDING`, `DELIVERED`, et « En cours » défini par `ASSIGNED`, `ACCEPTED`, `PICKED_UP` ou `IN_TRANSIT`.
+- Les prix sont affichés en FCFA depuis le snapshot serveur ; ils ne sont jamais recalculés dans l’Admin.
 
 ## Vérifications
 

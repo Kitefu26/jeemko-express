@@ -1,4 +1,9 @@
 import { parseUser, type AdminUser, type LoginCredentials } from "@/lib/auth/types";
+import {
+  parseAdminDeliveries,
+  type AdminDelivery,
+  type DeliveryStatus,
+} from "@/lib/deliveries/types";
 
 export class AdminApiError extends Error {
   constructor(
@@ -14,17 +19,19 @@ export class AdminApiClient {
   private sessionFlight: Promise<AdminUser> | null = null;
 
   login(credentials: LoginCredentials): Promise<AdminUser> {
-    return this.requestUser("/api/auth/login", {
+    return this.request("/api/auth/login", {
       method: "POST",
       body: JSON.stringify(credentials),
-    });
+    }).then((body) => parseUser((body as { user?: unknown } | null)?.user));
   }
 
   restoreSession(): Promise<AdminUser> {
     if (!this.sessionFlight) {
-      this.sessionFlight = this.requestUser("/api/auth/session").finally(() => {
-        this.sessionFlight = null;
-      });
+      this.sessionFlight = this.request("/api/auth/session")
+        .then((body) => parseUser((body as { user?: unknown } | null)?.user))
+        .finally(() => {
+          this.sessionFlight = null;
+        });
     }
     return this.sessionFlight;
   }
@@ -40,7 +47,15 @@ export class AdminApiClient {
     }
   }
 
-  private async requestUser(path: string, init?: RequestInit): Promise<AdminUser> {
+  async getAdminDeliveries(status?: DeliveryStatus): Promise<AdminDelivery[]> {
+    const search = status ? `?status=${encodeURIComponent(status)}` : "";
+    const body = await this.request(`/api/admin/deliveries${search}`);
+    return parseAdminDeliveries(
+      (body as { deliveries?: unknown } | null)?.deliveries,
+    );
+  }
+
+  private async request(path: string, init?: RequestInit): Promise<unknown> {
     let response: Response;
     try {
       response = await fetch(path, {
@@ -64,7 +79,7 @@ export class AdminApiClient {
           : "Une erreur inattendue est survenue.",
       );
     }
-    return parseUser(body?.user);
+    return body;
   }
 }
 

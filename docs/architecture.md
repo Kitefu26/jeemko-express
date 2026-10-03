@@ -68,6 +68,14 @@
 - Le client Auth centralise le Bearer backend, la rotation du refresh token en single-flight, le rejeu unique de `/auth/me` et le nettoyage local après échec ou logout.
 - Le layout protégé fournit la sidebar Dashboard, Livraisons et Livreurs. Les deux derniers modules restent des placeholders et le dashboard n'affiche aucune statistique métier fictive.
 
+## Administration Next.js — Phase 2
+
+- Le dashboard et la page `/admin/deliveries` consomment le contrat réel `GET /admin/deliveries`, via un Route Handler BFF qui conserve les JWT en cookies `HttpOnly` et réutilise la rotation single-flight existante.
+- Les filtres de statut sont exécutés par le backend avec `GET /admin/deliveries?status=...`; la recherche textuelle reste locale aux résultats chargés.
+- Aucun endpoint Admin de détail n'existe à cette phase : le panneau de détail utilise uniquement l'entité sélectionnée dans la liste, sans inventer de relation client, localité ou livreur.
+- Les statistiques sont calculées depuis les livraisons réelles : total, `PENDING`, `DELIVERED`, et « En cours » pour `ASSIGNED`, `ACCEPTED`, `PICKED_UP` et `IN_TRANSIT`.
+- Les prix affichés sont les snapshots `deliveries.price`, formatés en XOF sans recalcul. La page Livreurs reste un placeholder jusqu'à la Phase 3.
+
 ## Application mobile Flutter — Client Phase 3A
 
 - Le Client Home et l'onglet Livraisons utilisent `GET /deliveries/me` et présentent les états loading, empty, error et success avec rafraîchissement manuel.
