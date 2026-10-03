@@ -7,7 +7,13 @@ Le backend supporte temporairement les deux parcours :
 - téléphone + mot de passe avec `/auth/register` et `/auth/login` ;
 - téléphone + OTP avec `/auth/otp/request`, `/auth/otp/verify` et `/auth/otp/complete-registration`.
 
-Configurer `OTP_HASH_SECRET` et `OTP_REGISTRATION_TOKEN_SECRET` avec deux secrets distincts et robustes. Le provider local ne révèle pas les codes et ne peut pas démarrer avec `NODE_ENV=production` ; un provider SMS réel devra le remplacer avant tout déploiement de production. Les limites OTP sont de 60 secondes entre deux envois, cinq demandes par téléphone et vingt par empreinte IP sur quinze minutes, et cinq essais par challenge.
+Configurer `OTP_HASH_SECRET` et `OTP_REGISTRATION_TOKEN_SECRET` avec deux secrets distincts et robustes. Le provider local ne révèle pas les codes et ne peut pas démarrer avec `NODE_ENV=production` ; la production doit sélectionner un provider compatible, actuellement Orange SMS. Les limites OTP sont de 60 secondes entre deux envois, cinq demandes par téléphone et vingt par empreinte IP sur quinze minutes, et cinq essais par challenge.
+
+### Livraison OTP Orange SMS
+
+Le provider se sélectionne avec `OTP_DELIVERY_PROVIDER` : `development` conserve le provider local sécurisé hors production, tandis que `orange` active `OrangeSmsOtpProvider`. Ce dernier utilise `ORANGE_SMS_CLIENT_ID`, `ORANGE_SMS_CLIENT_SECRET`, `ORANGE_SMS_SENDER_ADDRESS` (par exemple `tel:+2210000`) et, facultativement, `ORANGE_SMS_SENDER_NAME`.
+
+Le token OAuth Orange est mis en cache jusqu'à son expiration et renouvelé lorsqu'Orange répond `401`. Les numéros sont convertis au format international sénégalais uniquement au moment de l'envoi, sans modifier `users.phone`. Aucun secret, token ou code OTP n'est journalisé. Avant la production, l'application Orange doit être validée, un bundle actif doit être acheté et le sender name doit être approuvé par Orange Sénégal. Les tests utilisent un fake et n'envoient aucun SMS payant.
 
 <p align="center">
   <a href="http://nestjs.com/" target="blank"><img src="https://nestjs.com/img/logo-small.svg" width="120" alt="Nest Logo" /></a>

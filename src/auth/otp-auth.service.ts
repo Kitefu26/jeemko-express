@@ -5,6 +5,7 @@ import {
   HttpStatus,
   Inject,
   Injectable,
+  ServiceUnavailableException,
   UnauthorizedException,
 } from '@nestjs/common';
 import { ConfigService } from '@nestjs/config';
@@ -25,6 +26,7 @@ import type { CompleteOtpRegistrationDto } from './dto/complete-otp-registration
 import { OtpChallenge } from './entities/otp-challenge.entity.js';
 import {
   OTP_DELIVERY_PROVIDER,
+  OtpDeliveryError,
   type OtpDeliveryProvider,
 } from './otp-delivery.provider.js';
 
@@ -103,7 +105,16 @@ export class OtpAuthService {
       requestedIpHash,
     });
     await this.challengesRepository.save(challenge);
-    await this.deliveryProvider.sendCode(phone, code);
+    try {
+      await this.deliveryProvider.sendCode(phone, code);
+    } catch (error) {
+      if (error instanceof OtpDeliveryError) {
+        throw new ServiceUnavailableException(
+          'Envoi du code temporairement indisponible',
+        );
+      }
+      throw error;
+    }
     return {
       message: 'Code envoyé.',
       expiresInSeconds: 300,

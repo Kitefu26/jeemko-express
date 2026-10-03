@@ -1,4 +1,5 @@
 import { Module } from '@nestjs/common';
+import { ConfigService } from '@nestjs/config';
 import { JwtModule } from '@nestjs/jwt';
 import { PassportModule } from '@nestjs/passport';
 import { TypeOrmModule } from '@nestjs/typeorm';
@@ -9,10 +10,8 @@ import { AuthService } from './auth.service.js';
 import { RefreshToken } from './entities/refresh-token.entity.js';
 import { JwtStrategy } from './strategies/jwt.strategy.js';
 import { OtpChallenge } from './entities/otp-challenge.entity.js';
-import {
-  DevelopmentOtpDeliveryProvider,
-  OTP_DELIVERY_PROVIDER,
-} from './otp-delivery.provider.js';
+import { otpDeliveryProviderFactory } from './otp-delivery.factory.js';
+import { OTP_DELIVERY_PROVIDER } from './otp-delivery.provider.js';
 import { OtpAuthService } from './otp-auth.service.js';
 
 @Module({
@@ -34,10 +33,10 @@ import { OtpAuthService } from './otp-auth.service.js';
     AuthService,
     JwtStrategy,
     OtpAuthService,
-    DevelopmentOtpDeliveryProvider,
     {
       provide: OTP_DELIVERY_PROVIDER,
-      useExisting: DevelopmentOtpDeliveryProvider,
+      inject: [ConfigService],
+      useFactory: otpDeliveryProviderFactory,
     },
   ],
 

@@ -12,7 +12,11 @@ import type { UsersService } from '../users/users.service.js';
 import type { AuthService } from './auth.service.js';
 import { OtpChallenge } from './entities/otp-challenge.entity.js';
 import { OtpAuthService } from './otp-auth.service.js';
-import type { OtpDeliveryProvider } from './otp-delivery.provider.js';
+import {
+  OtpDeliveryError,
+  OtpDeliveryFailure,
+  type OtpDeliveryProvider,
+} from './otp-delivery.provider.js';
 
 const phone = '+221770000001';
 
@@ -45,6 +49,19 @@ describe('OtpAuthService', () => {
     });
     expect(JSON.stringify(response)).not.toContain(fixture.sentCode);
     expect(fixture.repository.update).toHaveBeenCalledOnce();
+  });
+
+  it('returns a generic unavailable error when the SMS provider fails', async () => {
+    fixture.rejectNextDelivery(
+      new OtpDeliveryError(OtpDeliveryFailure.AUTHENTICATION),
+    );
+
+    await expect(
+      fixture.service.requestOtp(phone, '127.0.0.1'),
+    ).rejects.toMatchObject({
+      status: 503,
+      message: 'Envoi du code temporairement indisponible',
+    });
   });
 
   it('enforces cooldown and phone/IP rate limits with HTTP 429', async () => {
@@ -306,6 +323,10 @@ class OtpFixture {
   };
 
   service: OtpAuthService;
+
+  rejectNextDelivery(error: Error): void {
+    this.deliveryProvider.sendCode = vi.fn(() => Promise.reject(error));
+  }
 
   makeUser(
     role: UserRole,
