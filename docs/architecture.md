@@ -84,6 +84,7 @@
 - Le client authentifié publie chaque position retenue avec `POST /tracking/location`. Le payload contient exclusivement `latitude` et `longitude` ; Flutter ne fournit jamais de `deliveryId`.
 - Le backend identifie le Livreur et sa livraison active depuis le JWT, valide la disponibilité et le statut, persiste la position, puis gère Redis et Socket.IO en best effort selon le contrat du `TrackingModule`.
 - La publication s'arrête lorsqu'il n'existe plus de course active, après `DELIVERED`, ou sur un refus métier backend `404`/`409`. Une erreur réseau n'introduit ni file hors ligne ni rejeu de positions périmées.
+- La souscription GPS est suspendue dès que l'application quitte le premier plan. Au retour, la liste des courses est rechargée et le suivi ne reprend que si une course reste active ; aucun tracking permanent en arrière-plan n'est implémenté.
 - L'interface expose les états utiles de permission, GPS, réseau et refus backend sans afficher les coordonnées brutes.
 - Cette phase ne couvre ni la localisation en arrière-plan, ni Maps, ni l'interface de tracking Client, ni un client Socket.IO Flutter.
 
@@ -102,8 +103,16 @@
 - Le JWT courant est transmis avec `handshake.auth.token`. En cas d'échec d'authentification Socket, une seule tentative réutilise la rotation centralisée de l'access token avant reconnexion ; aucun second mécanisme Auth n'est introduit.
 - Le GET tracking authentifié reste la source de l'état initial. Une fois chargé, Flutter émet `tracking:join` pour `delivery:{deliveryId}`, applique la position éventuellement renvoyée par l'ACK, puis traite directement `tracking:location` sans GET supplémentaire.
 - À la sortie, Flutter émet `tracking:leave`, retire les listeners et détruit le socket. Une reconnexion temporaire rejoint la room seulement si la livraison est toujours trackable.
+- En arrière-plan, l'écran quitte la room et déconnecte le socket. Au retour au premier plan, il recharge d'abord le snapshot HTTP puis rejoint de nouveau la room si le suivi reste actif.
 - `tracking:ended` met fin à l'écoute et à toute reconnexion, invalide le détail une fois et affiche l'état final. Le bouton « Actualiser » conserve le GET comme fallback manuel lorsque le temps réel est indisponible.
 - Aucun timer, polling HTTP, tracking Client en arrière-plan, route cartographique, distance ou ETA n'est ajouté.
+
+## Application mobile Flutter — Stabilisation MVP Phase 6D
+
+- Les ressources de suivi sont liées à l'usage actif de l'application : socket Client et flux GPS Livreur sont suspendus hors premier plan et libérés à la sortie de leurs écrans.
+- La reprise au premier plan revalide l'état serveur avant de réactiver le suivi, sans créer de listener, de room ou de flux GPS en double.
+- Les providers de livraisons Client et Livreur sont auto-libérés lorsqu'ils ne sont plus observés afin qu'un logout ou un changement de compte ne conserve aucune donnée métier de la session précédente.
+- La fin `DELIVERED`, les refus backend et la perte de session arrêtent le suivi sans file hors ligne, tâche cachée ou publication différée.
 
 ### Authentification
 
@@ -416,6 +425,7 @@ Implémentés :
 - Application mobile Flutter — Phase 6A.2 : publication authentifiée des positions du Livreur vers le backend
 - Application mobile Flutter — Phase 6B : carte Client de dernière position avec actualisation manuelle
 - Application mobile Flutter — Phase 6C : tracking Client temps réel Socket.IO avec fallback HTTP manuel
+- Application mobile Flutter — Phase 6D : stabilisation du cycle de vie du tracking et isolation des sessions
 
 Prochaine étape :
 

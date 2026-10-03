@@ -79,10 +79,15 @@ void main() {
           'deliveryId': _deliveryId,
           ..._locationB,
         });
+        harness.client.fireConnect();
 
         expect(events.whereType<TrackingEndedReceived>(), hasLength(1));
         expect(events.whereType<TrackingLocationReceived>(), isEmpty);
         expect(harness.client.emitted.last.event, 'tracking:leave');
+        expect(
+          harness.client.emitted.where((item) => item.event == 'tracking:join'),
+          hasLength(1),
+        );
         expect(harness.client.disconnectCalls, 1);
         await harness.service.dispose();
         await subscription.cancel();
@@ -132,6 +137,34 @@ void main() {
       );
       await harness.service.dispose();
     });
+
+    test(
+      'pause leaves and resume reconnects without duplicate listeners',
+      () async {
+        final harness = _Harness()..joinSuccessfully();
+        await harness.service.start(_deliveryId);
+
+        await harness.service.pause();
+        await harness.service.pause();
+        expect(
+          harness.client.emitted.where(
+            (item) => item.event == 'tracking:leave',
+          ),
+          hasLength(1),
+        );
+        expect(harness.client.disconnectCalls, 1);
+
+        await harness.service.resume();
+        await harness.service.resume();
+        expect(harness.client.connectCalls, 2);
+        expect(
+          harness.client.emitted.where((item) => item.event == 'tracking:join'),
+          hasLength(2),
+        );
+        expect(harness.client.listenerCount('tracking:location'), 1);
+        await harness.service.dispose();
+      },
+    );
 
     test(
       'an auth connect error refreshes once without a reconnect loop',

@@ -9,16 +9,17 @@ final driverApiProvider = Provider<DriverApi>(
   (ref) => DriverApi(ref.watch(authenticatedClientProvider).dio),
 );
 
-final driverProfileProvider = FutureProvider<DriverProfile>(
+final driverProfileProvider = FutureProvider.autoDispose<DriverProfile>(
   (ref) => ref.watch(driverApiProvider).getProfile(),
 );
 
-final driverDeliveriesProvider = FutureProvider<List<DriverDelivery>>(
-  (ref) => ref.watch(driverApiProvider).getDeliveries(),
-);
+final driverDeliveriesProvider =
+    FutureProvider.autoDispose<List<DriverDelivery>>(
+      (ref) => ref.watch(driverApiProvider).getDeliveries(),
+    );
 
-final driverDeliveryDetailProvider =
-    FutureProvider.family<DriverDelivery, String>(
+final driverDeliveryDetailProvider = FutureProvider.autoDispose
+    .family<DriverDelivery, String>(
       (ref, id) => ref.watch(driverApiProvider).getDelivery(id),
     );
 

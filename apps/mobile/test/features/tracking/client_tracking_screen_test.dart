@@ -195,6 +195,32 @@ void main() {
     expect(socket.disposeCalls, 1);
   });
 
+  testWidgets('background pauses and foreground refreshes then resumes', (
+    tester,
+  ) async {
+    final socket = _FakeTrackingSocketConnection();
+    final reader = _FakeTrackingReader([
+      () async => _tracking(location: _positionA),
+      () async => _tracking(location: _positionB),
+    ]);
+    await _pump(tester, reader, socket: socket);
+    await tester.pumpAndSettle();
+
+    tester.binding.handleAppLifecycleStateChanged(AppLifecycleState.paused);
+    await tester.pump();
+    expect(socket.pauseCalls, 1);
+
+    tester.binding.handleAppLifecycleStateChanged(AppLifecycleState.resumed);
+    await tester.pumpAndSettle();
+
+    expect(reader.calls, 2);
+    expect(socket.resumeCalls, 1);
+    expect(
+      find.byKey(const ValueKey('driver-marker-14.7172--17.4682')),
+      findsOneWidget,
+    );
+  });
+
   testWidgets('409 exposes a non-trackable state without an auth error', (
     tester,
   ) async {
@@ -291,6 +317,8 @@ final class _FakeTrackingSocketConnection implements TrackingSocketConnection {
   final StreamController<TrackingSocketEvent> _events =
       StreamController<TrackingSocketEvent>.broadcast(sync: true);
   int startCalls = 0;
+  int pauseCalls = 0;
+  int resumeCalls = 0;
   int disposeCalls = 0;
 
   @override
@@ -302,6 +330,17 @@ final class _FakeTrackingSocketConnection implements TrackingSocketConnection {
   Future<void> start(String deliveryId) async {
     expect(deliveryId, _deliveryId);
     startCalls++;
+    add(const TrackingConnectionChanged(TrackingRealtimeStatus.live));
+  }
+
+  @override
+  Future<void> pause() async {
+    pauseCalls++;
+  }
+
+  @override
+  Future<void> resume() async {
+    resumeCalls++;
     add(const TrackingConnectionChanged(TrackingRealtimeStatus.live));
   }
 

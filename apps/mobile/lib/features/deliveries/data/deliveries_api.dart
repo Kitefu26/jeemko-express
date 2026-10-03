@@ -9,13 +9,14 @@ final deliveriesApiProvider = Provider<DeliveriesApi>(
   (ref) => DeliveriesApi(ref.watch(authenticatedClientProvider).dio),
 );
 
-final deliveriesProvider = FutureProvider<List<Delivery>>(
+final deliveriesProvider = FutureProvider.autoDispose<List<Delivery>>(
   (ref) => ref.watch(deliveriesApiProvider).getMine(),
 );
 
-final deliveryDetailProvider = FutureProvider.family<Delivery, String>(
-  (ref, id) => ref.watch(deliveriesApiProvider).getOne(id),
-);
+final deliveryDetailProvider = FutureProvider.autoDispose
+    .family<Delivery, String>(
+      (ref, id) => ref.watch(deliveriesApiProvider).getOne(id),
+    );
 
 final class DeliveriesApi {
   const DeliveriesApi(this._dio);

@@ -61,6 +61,10 @@ abstract interface class TrackingSocketConnection {
 
   Future<void> start(String deliveryId);
 
+  Future<void> pause();
+
+  Future<void> resume();
+
   Future<void> dispose();
 }
 
@@ -116,6 +120,7 @@ final class TrackingSocketService implements TrackingSocketConnection {
   bool _hasConnected = false;
   bool _authRefreshAttempted = false;
   bool _authRefreshInFlight = false;
+  bool _paused = false;
 
   @override
   Stream<TrackingSocketEvent> get events => _events.stream;
@@ -140,7 +145,7 @@ final class TrackingSocketService implements TrackingSocketConnection {
     );
     _client = client;
     _attachListeners(client);
-    client.connect();
+    if (!_paused) client.connect();
   }
 
   void _attachListeners(TrackingSocketClient client) {
@@ -148,12 +153,12 @@ final class TrackingSocketService implements TrackingSocketConnection {
     client.on('disconnect', (_) => _handleDisconnect());
     client.on('connect_error', _handleConnectError);
     client.on('reconnect_attempt', (_) {
-      if (!_ended && !_disposed) {
+      if (!_paused && !_ended && !_disposed) {
         _emitStatus(TrackingRealtimeStatus.reconnecting);
       }
     });
     client.on('reconnect_failed', (_) {
-      if (!_ended && !_disposed) {
+      if (!_paused && !_ended && !_disposed) {
         _emitStatus(TrackingRealtimeStatus.unavailable);
       }
     });
@@ -164,6 +169,10 @@ final class TrackingSocketService implements TrackingSocketConnection {
 
   void _handleConnect() {
     if (_disposed || _ended) return;
+    if (_paused) {
+      _client?.disconnect();
+      return;
+    }
     if (_hasConnected) {
       _emitStatus(TrackingRealtimeStatus.reconnecting);
     }
@@ -176,13 +185,13 @@ final class TrackingSocketService implements TrackingSocketConnection {
   void _handleDisconnect() {
     _joined = false;
     _joinInFlight = false;
-    if (!_disposed && !_ended) {
+    if (!_paused && !_disposed && !_ended) {
       _emitStatus(TrackingRealtimeStatus.reconnecting);
     }
   }
 
   Future<void> _handleConnectError(dynamic error) async {
-    if (_disposed || _ended) return;
+    if (_paused || _disposed || _ended) return;
     if (_isAuthorizationError(error) &&
         !_authRefreshAttempted &&
         !_authRefreshInFlight) {
@@ -190,7 +199,7 @@ final class TrackingSocketService implements TrackingSocketConnection {
       _authRefreshInFlight = true;
       try {
         await refreshAccessToken();
-        if (!_disposed && !_ended) {
+        if (!_paused && !_disposed && !_ended) {
           _client?.disconnect();
           _client?.connect();
           return;
@@ -212,6 +221,7 @@ final class TrackingSocketService implements TrackingSocketConnection {
         !client.connected ||
         _joined ||
         _joinInFlight ||
+        _paused ||
         _ended ||
         _disposed) {
       return;
@@ -286,6 +296,28 @@ final class TrackingSocketService implements TrackingSocketConnection {
     }
     _joined = false;
     client.emitWithAck('tracking:leave', {'deliveryId': deliveryId}, (_) {});
+  }
+
+  @override
+  Future<void> pause() async {
+    if (_paused || _disposed || _ended) return;
+    _paused = true;
+    _leaveRoom();
+    _client?.disconnect();
+  }
+
+  @override
+  Future<void> resume() async {
+    if (!_paused || !_started || _disposed || _ended) return;
+    _paused = false;
+    _emitStatus(TrackingRealtimeStatus.connecting);
+    final client = _client;
+    if (client == null) return;
+    if (client.connected) {
+      _joinRoom();
+    } else {
+      client.connect();
+    }
   }
 
   @override

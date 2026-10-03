@@ -30,17 +30,21 @@ class ClientTrackingScreen extends ConsumerStatefulWidget {
       _ClientTrackingScreenState();
 }
 
-class _ClientTrackingScreenState extends ConsumerState<ClientTrackingScreen> {
+class _ClientTrackingScreenState extends ConsumerState<ClientTrackingScreen>
+    with WidgetsBindingObserver {
   late final TrackingSocketConnection _socketConnection;
   late final StreamSubscription<TrackingSocketEvent> _socketSubscription;
   DeliveryTracking? _tracking;
   TrackingRealtimeStatus _realtimeStatus = TrackingRealtimeStatus.connecting;
   bool _refreshing = false;
   bool _ended = false;
+  bool _socketStarted = false;
+  bool _isForeground = true;
 
   @override
   void initState() {
     super.initState();
+    WidgetsBinding.instance.addObserver(this);
     _socketConnection = ref.read(trackingSocketConnectionFactoryProvider)();
     _socketSubscription = _socketConnection.events.listen(_onSocketEvent);
     unawaited(_initialize());
@@ -53,10 +57,42 @@ class _ClientTrackingScreenState extends ConsumerState<ClientTrackingScreen> {
       );
       if (!mounted) return;
       setState(() => _tracking = tracking);
-      await _socketConnection.start(widget.deliveryId);
+      await _startOrResumeSocket();
     } catch (_) {
       // The provider renders the initial HTTP error.
     }
+  }
+
+  @override
+  void didChangeAppLifecycleState(AppLifecycleState state) {
+    switch (state) {
+      case AppLifecycleState.resumed:
+        _isForeground = true;
+        unawaited(_resumeTracking());
+      case AppLifecycleState.inactive ||
+          AppLifecycleState.hidden ||
+          AppLifecycleState.paused ||
+          AppLifecycleState.detached:
+        _isForeground = false;
+        unawaited(_socketConnection.pause());
+    }
+  }
+
+  Future<void> _resumeTracking() async {
+    if (!mounted || _ended) return;
+    await _refresh();
+    if (!mounted || !_isForeground || _ended) return;
+    await _startOrResumeSocket();
+  }
+
+  Future<void> _startOrResumeSocket() async {
+    if (!_isForeground || _ended) return;
+    if (_socketStarted) {
+      await _socketConnection.resume();
+      return;
+    }
+    _socketStarted = true;
+    await _socketConnection.start(widget.deliveryId);
   }
 
   void _onSocketEvent(TrackingSocketEvent event) {
@@ -96,6 +132,7 @@ class _ClientTrackingScreenState extends ConsumerState<ClientTrackingScreen> {
 
   @override
   void dispose() {
+    WidgetsBinding.instance.removeObserver(this);
     unawaited(_socketSubscription.cancel());
     unawaited(_socketConnection.dispose());
     super.dispose();

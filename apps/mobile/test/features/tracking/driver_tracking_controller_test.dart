@@ -42,6 +42,18 @@ void main() {
     },
   );
 
+  test('disposing the provider cancels the active position stream', () async {
+    final fixture = TrackingFixture();
+    await fixture.controller.startTracking(deliveryId);
+
+    fixture.subscription.close();
+    await _flush();
+
+    expect(fixture.platform.streamCancels, 1);
+    fixture.container.dispose();
+    await fixture.platform.close();
+  });
+
   for (final status in const [
     DeliveryStatus.accepted,
     DeliveryStatus.pickedUp,
@@ -93,6 +105,23 @@ void main() {
     expect(fixture.state.status, DriverTrackingStatus.networkError);
     expect(fixture.platform.streamCancels, 0);
     expect(fixture.platform.streamListens, 1);
+    await fixture.dispose();
+  });
+
+  test('a lost GPS stream stops cleanly and can restart once', () async {
+    final fixture = TrackingFixture();
+    await fixture.controller.startTracking(deliveryId);
+
+    fixture.platform.emitError(StateError('GPS unavailable'));
+    await _flush();
+
+    expect(fixture.state.status, DriverTrackingStatus.locationError);
+    expect(fixture.platform.streamCancels, 1);
+
+    await fixture.controller.startTracking(deliveryId);
+    expect(fixture.state.status, DriverTrackingStatus.active);
+    expect(fixture.platform.streamListens, 2);
+    expect(fixture.publisher.calls, hasLength(2));
     await fixture.dispose();
   });
 
@@ -212,6 +241,8 @@ final class FakeLocationPlatform implements LocationPlatformGateway {
   int streamCancels = 0;
 
   void emit(DriverCoordinates position) => _positions.add(position);
+
+  void emitError(Object error) => _positions.addError(error);
 
   Future<void> close() => _positions.close();
 
