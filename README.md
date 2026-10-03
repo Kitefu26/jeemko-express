@@ -1,3 +1,14 @@
+# Jeem'ko Express Backend
+
+## Authentification OTP
+
+Le backend supporte temporairement les deux parcours :
+
+- téléphone + mot de passe avec `/auth/register` et `/auth/login` ;
+- téléphone + OTP avec `/auth/otp/request`, `/auth/otp/verify` et `/auth/otp/complete-registration`.
+
+Configurer `OTP_HASH_SECRET` et `OTP_REGISTRATION_TOKEN_SECRET` avec deux secrets distincts et robustes. Le provider local ne révèle pas les codes et ne peut pas démarrer avec `NODE_ENV=production` ; un provider SMS réel devra le remplacer avant tout déploiement de production. Les limites OTP sont de 60 secondes entre deux envois, cinq demandes par téléphone et vingt par empreinte IP sur quinze minutes, et cinq essais par challenge.
+
 <p align="center">
   <a href="http://nestjs.com/" target="blank"><img src="https://nestjs.com/img/logo-small.svg" width="120" alt="Nest Logo" /></a>
 </p>

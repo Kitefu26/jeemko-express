@@ -17,6 +17,7 @@ describe('AuthService', () => {
   };
   const usersService = {
     findById: vi.fn(),
+    findByPhone: vi.fn(),
   };
   const activeUser = {
     id: '30000000-0000-4000-8000-000000000001',
@@ -103,6 +104,17 @@ describe('AuthService', () => {
       status: activeUser.status,
       createdAt: activeUser.createdAt,
     });
+  });
+
+  it('rejects password login generically for an OTP-only account', async () => {
+    usersService.findByPhone.mockResolvedValue({
+      ...activeUser,
+      passwordHash: null,
+    });
+
+    await expect(
+      service.login({ phone: activeUser.phone, password: 'irrelevant' }),
+    ).rejects.toThrow('Identifiants incorrects');
   });
 
   it.each(['', 'invalid', 'expired'])(

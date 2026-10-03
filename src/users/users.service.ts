@@ -2,11 +2,7 @@ import { Injectable } from '@nestjs/common';
 import { InjectRepository } from '@nestjs/typeorm';
 import { Repository } from 'typeorm';
 
-import {
-  User,
-  UserRole,
-  UserStatus,
-} from './entities/user.entity.js';
+import { User, UserRole, UserStatus } from './entities/user.entity.js';
 
 @Injectable()
 export class UsersService {
@@ -20,7 +16,8 @@ export class UsersService {
     lastName: string;
     phone: string;
     email?: string;
-    passwordHash: string;
+    passwordHash: string | null;
+    phoneVerifiedAt?: Date;
   }): Promise<User> {
     const user = this.usersRepository.create({
       firstName: data.firstName,
@@ -28,6 +25,7 @@ export class UsersService {
       phone: data.phone,
       email: data.email ?? null,
       passwordHash: data.passwordHash,
+      phoneVerifiedAt: data.phoneVerifiedAt ?? null,
       role: UserRole.CLIENT,
       status: UserStatus.ACTIVE,
     });
@@ -59,5 +57,10 @@ export class UsersService {
     return this.usersRepository.findOne({
       where: { email },
     });
+  }
+
+  async markPhoneVerified(user: User, verifiedAt: Date): Promise<User> {
+    if (!user.phoneVerifiedAt) user.phoneVerifiedAt = verifiedAt;
+    return this.usersRepository.save(user);
   }
 }

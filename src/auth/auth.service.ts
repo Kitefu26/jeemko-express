@@ -105,7 +105,9 @@ export class AuthService {
     }
 
     // 2. Vérifier le mot de passe
-    const passwordValid = await argon2.verify(user.passwordHash, dto.password);
+    const passwordValid = user.passwordHash
+      ? await argon2.verify(user.passwordHash, dto.password)
+      : false;
 
     if (!passwordValid) {
       throw new UnauthorizedException('Identifiants incorrects');
@@ -113,35 +115,24 @@ export class AuthService {
 
     this.assertActive(user);
 
-    // 3. Générer Access Token + Refresh Token
-    const tokens = await this.generateTokens({
-      id: user.id,
-      phone: user.phone,
-      role: user.role,
-    });
+    return this.createSession(user);
+  }
 
-    // 4. Hasher le refresh token avant stockage
+  async createSession(user: User) {
+    this.assertActive(user);
+    const tokens = await this.generateTokens(user);
     const refreshTokenHash = await argon2.hash(tokens.refreshToken);
-
-    // 5. Date d'expiration du refresh token : 7 jours
     const expiresAt = new Date();
     expiresAt.setDate(expiresAt.getDate() + 7);
-
-    // 6. Préparer l'enregistrement en base
     const refreshTokenEntity = this.refreshTokensRepository.create({
       userId: user.id,
       tokenHash: refreshTokenHash,
       expiresAt,
       revokedAt: null,
     });
-
-    // 7. Sauvegarder le hash dans PostgreSQL
     await this.refreshTokensRepository.save(refreshTokenEntity);
-
-    // 8. Retourner l'utilisateur et les tokens
     return {
       user: this.toAuthenticatedUser(user),
-
       accessToken: tokens.accessToken,
       refreshToken: tokens.refreshToken,
     };

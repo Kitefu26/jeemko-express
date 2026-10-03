@@ -8,6 +8,12 @@ import { AuthController } from './auth.controller.js';
 import { AuthService } from './auth.service.js';
 import { RefreshToken } from './entities/refresh-token.entity.js';
 import { JwtStrategy } from './strategies/jwt.strategy.js';
+import { OtpChallenge } from './entities/otp-challenge.entity.js';
+import {
+  DevelopmentOtpDeliveryProvider,
+  OTP_DELIVERY_PROVIDER,
+} from './otp-delivery.provider.js';
+import { OtpAuthService } from './otp-auth.service.js';
 
 @Module({
   imports: [
@@ -19,9 +25,7 @@ import { JwtStrategy } from './strategies/jwt.strategy.js';
 
     JwtModule.register({}),
 
-    TypeOrmModule.forFeature([
-      RefreshToken,
-    ]),
+    TypeOrmModule.forFeature([RefreshToken, OtpChallenge]),
   ],
 
   controllers: [AuthController],
@@ -29,11 +33,14 @@ import { JwtStrategy } from './strategies/jwt.strategy.js';
   providers: [
     AuthService,
     JwtStrategy,
+    OtpAuthService,
+    DevelopmentOtpDeliveryProvider,
+    {
+      provide: OTP_DELIVERY_PROVIDER,
+      useExisting: DevelopmentOtpDeliveryProvider,
+    },
   ],
 
-  exports: [
-    AuthService,
-    PassportModule,
-  ],
+  exports: [AuthService, PassportModule],
 })
 export class AuthModule {}
