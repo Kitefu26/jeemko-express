@@ -21,6 +21,7 @@ import { IsNull, MoreThan, Repository } from 'typeorm';
 
 import { UserRole, UserStatus } from '../users/entities/user.entity.js';
 import { UsersService } from '../users/users.service.js';
+import { validateDevelopmentOtpCode } from '../config/environment.js';
 import { AuthService } from './auth.service.js';
 import type { CompleteOtpRegistrationDto } from './dto/complete-otp-registration.dto.js';
 import { OtpChallenge } from './entities/otp-challenge.entity.js';
@@ -46,6 +47,8 @@ interface RegistrationTokenPayload {
 
 @Injectable()
 export class OtpAuthService {
+  private readonly developmentCode: string | undefined;
+
   constructor(
     @InjectRepository(OtpChallenge)
     private readonly challengesRepository: Repository<OtpChallenge>,
@@ -55,7 +58,16 @@ export class OtpAuthService {
     private readonly configService: ConfigService,
     @Inject(OTP_DELIVERY_PROVIDER)
     private readonly deliveryProvider: OtpDeliveryProvider,
-  ) {}
+  ) {
+    this.developmentCode = validateDevelopmentOtpCode(
+      configService.get<string>('OTP_DEVELOPMENT_CODE'),
+      process.env.NODE_ENV === 'production'
+        ? 'production'
+        : (configService.get<string>('NODE_ENV') ?? 'development'),
+      configService.get<string>('OTP_DELIVERY_PROVIDER') ?? 'development',
+      configService.get<string>('DB_HOST') ?? 'localhost',
+    );
+  }
 
   async requestOtp(phone: string, ip: string) {
     const now = new Date();
@@ -92,7 +104,9 @@ export class OtpAuthService {
       { invalidatedAt: now },
     );
     const id = randomUUID();
-    const code = randomInt(0, 1_000_000).toString().padStart(6, '0');
+    const code =
+      this.developmentCode ??
+      randomInt(0, 1_000_000).toString().padStart(6, '0');
     const challenge = this.challengesRepository.create({
       id,
       phone,

@@ -64,6 +64,45 @@ describe('OtpAuthService', () => {
     });
   });
 
+  it('uses the explicitly configured local code with normal challenge verification', async () => {
+    const local = new OtpFixture([0, 0], {
+      NODE_ENV: 'development',
+      OTP_DELIVERY_PROVIDER: 'development',
+      OTP_DEVELOPMENT_CODE: '654321',
+      DB_HOST: 'localhost',
+    });
+    const response = await local.service.requestOtp(phone, '127.0.0.1');
+    expect(local.sentCode).toBe('654321');
+    expect(JSON.stringify(response)).not.toContain('654321');
+    expect(local.saved[0].codeHash).not.toBe('654321');
+    await expect(
+      local.service.verifyOtp(phone, '123456'),
+    ).rejects.toMatchObject({
+      status: 401,
+    });
+    expect(local.latest?.attemptCount).toBe(1);
+    await expect(
+      local.service.verifyOtp(phone, '654321'),
+    ).resolves.toMatchObject({
+      needsProfile: true,
+    });
+    await expect(
+      local.service.verifyOtp(phone, '654321'),
+    ).rejects.toMatchObject({
+      status: 401,
+    });
+  });
+
+  it('rejects a fixed development code in a production service configuration', () => {
+    expect(
+      () =>
+        new OtpFixture([0, 0], {
+          NODE_ENV: 'production',
+          OTP_DEVELOPMENT_CODE: '654321',
+        }),
+    ).toThrow(/réservé/);
+  });
+
   it('enforces cooldown and phone/IP rate limits with HTTP 429', async () => {
     await fixture.service.requestOtp(phone, '127.0.0.1');
     await expect(
@@ -237,7 +276,13 @@ describe('OtpAuthService', () => {
 });
 
 class OtpFixture {
-  constructor(private readonly counts: number[] = [0, 0]) {
+  constructor(
+    private readonly counts: number[] = [0, 0],
+    configuration: Record<string, string> = {},
+  ) {
+    this.configService.get.mockImplementation(
+      (key: string) => configuration[key],
+    );
     this.service = new OtpAuthService(
       this.repository as unknown as Repository<OtpChallenge>,
       this.usersService as unknown as UsersService,
@@ -315,6 +360,7 @@ class OtpFixture {
   };
 
   configService = {
+    get: vi.fn((_key: string): string | undefined => undefined),
     getOrThrow: vi.fn((key: string) =>
       key === 'OTP_HASH_SECRET'
         ? 'unit-test-hmac-secret'

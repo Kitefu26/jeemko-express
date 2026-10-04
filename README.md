@@ -40,6 +40,10 @@ Nest active les shutdown hooks : un `SIGTERM` ferme proprement les ressources g�
 
 ## OTP Orange SMS
 
+Pour tester Flutter localement sans SMS, définir explicitement `NODE_ENV=development`, `OTP_DELIVERY_PROVIDER=development` et `OTP_DEVELOPMENT_CODE` avec six chiffres dans le `.env` non versionné. Le code choisi fonctionne uniquement après une demande OTP et conserve expiration, limites, consommation unique, restrictions de rôle et contrôle du statut utilisateur. Aucun code n'est ajouté aux réponses HTTP ni aux logs.
+
+Ce mode est réservé à une base locale (`localhost`, `127.0.0.1` ou `::1`) et à un backend de développement privé. Ne pas exposer cette instance sur Internet ou à des utilisateurs non autorisés. Le démarrage est refusé si cette variable est définie en production, en test, avec Orange ou avec une base distante. Effacer la variable pour retrouver la génération aléatoire normale ; ne jamais l'injecter dans un déploiement.
+
 Le provider se choisit avec `OTP_DELIVERY_PROVIDER`. `development` utilise le provider local sécurisé hors production ; `orange` utilise `OrangeSmsOtpProvider`. Le token OAuth Orange est mis en cache jusqu'à son expiration et renouvelé sur `401`. Aucun secret, token ou code OTP n'est journalisé.
 
 Avant la production, l'application Orange, le bundle SMS et le sender name doivent être validés. Les tests utilisent un fake et n'envoient aucun SMS payant.

@@ -34,6 +34,12 @@ export function validateEnvironment(input: Environment): Environment {
     throw new Error('OTP_DELIVERY_PROVIDER doit valoir development ou orange');
   }
   environment.OTP_DELIVERY_PROVIDER = otpProvider;
+  environment.OTP_DEVELOPMENT_CODE = validateDevelopmentOtpCode(
+    optionalString(input, 'OTP_DEVELOPMENT_CODE'),
+    nodeEnvironment,
+    otpProvider,
+    String(environment.DB_HOST),
+  );
 
   const corsOrigins =
     optionalString(input, 'CORS_ORIGINS') ?? 'http://localhost:3001';
@@ -44,7 +50,8 @@ export function validateEnvironment(input: Environment): Environment {
   );
 
   const redisUrl = optionalString(input, 'REDIS_URL');
-  if (redisUrl) validateUrlProtocol(redisUrl, 'REDIS_URL', ['redis:', 'rediss:']);
+  if (redisUrl)
+    validateUrlProtocol(redisUrl, 'REDIS_URL', ['redis:', 'rediss:']);
   environment.REDIS_URL = redisUrl;
   environment.TRACKING_REDIS_TTL_SECONDS = integer(
     input,
@@ -98,6 +105,30 @@ export function parseCorsOrigins(
   return origins;
 }
 
+export function validateDevelopmentOtpCode(
+  code: string | undefined,
+  nodeEnvironment: string,
+  provider: string,
+  databaseHost: string,
+): string | undefined {
+  if (!code) return undefined;
+  if (
+    nodeEnvironment !== 'development' ||
+    provider !== 'development' ||
+    !['localhost', '127.0.0.1', '::1'].includes(databaseHost)
+  ) {
+    throw new Error(
+      'OTP_DEVELOPMENT_CODE est réservé au développement local avec le provider development',
+    );
+  }
+  if (!/^\d{6}$/.test(code)) {
+    throw new Error(
+      'OTP_DEVELOPMENT_CODE doit contenir exactement six chiffres',
+    );
+  }
+  return code;
+}
+
 export function parseTrustProxy(value: string): false | number | string {
   if (value === 'false') return false;
   if (/^[1-9]\d*$/.test(value)) return Number(value);
@@ -113,7 +144,9 @@ function validateProductionEnvironment(environment: Environment): void {
   }
   const secrets = SECRET_KEYS.map((key) => String(environment[key]));
   if (secrets.some((secret) => secret.length < 32)) {
-    throw new Error('Les secrets JWT et OTP doivent contenir au moins 32 caractères');
+    throw new Error(
+      'Les secrets JWT et OTP doivent contenir au moins 32 caractères',
+    );
   }
   if (new Set(secrets).size !== secrets.length) {
     throw new Error('Les secrets JWT et OTP doivent être distincts');
@@ -154,7 +187,9 @@ function integer(
   const raw = optionalString(input, key);
   const value = raw === undefined ? fallback : Number(raw);
   if (!Number.isInteger(value) || value < minimum || value > maximum) {
-    throw new Error(`${key} doit être un entier entre ${minimum} et ${maximum}`);
+    throw new Error(
+      `${key} doit être un entier entre ${minimum} et ${maximum}`,
+    );
   }
   return value;
 }
