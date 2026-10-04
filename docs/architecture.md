@@ -491,6 +491,8 @@ Prochaine étape :
 
 ### Préparation production — Phase 1
 
+Le développement local peut activer explicitement `OTP_DEVELOPMENT_CODE` avec le provider `development` pour tester le parcours OTP sans SMS. Le code reste soumis aux challenges hashés, à l'expiration, aux limites, à la consommation unique et aux contrôles utilisateur existants. Cette option est refusée au démarrage hors développement, avec une base distante ou avec Orange ; elle ne doit jamais être utilisée sur une instance publique. Les réponses HTTP et les logs ne révèlent aucun code.
+
 - Le backend valide sa configuration au démarrage et refuse une production sans secrets robustes et distincts, PostgreSQL authentifié, provider OTP Orange et origins CORS HTTPS explicites.
 - PostgreSQL conserve `synchronize: false`. Une nouvelle base utilise `database/init.sql` ; une base existante est sauvegardée puis mise à jour avec les migrations SQL ordonnées.
 - `DB_SSL` active TLS avec validation du certificat, et une CA spécifique peut être injectée avec `DB_SSL_CA`.

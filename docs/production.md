@@ -12,6 +12,7 @@ Cette page est une checklist de déploiement. Elle ne choisit ni hébergeur, ni 
 - Configurer `CORS_ORIGINS` avec les seules origins web HTTPS autorisées, séparées par des virgules. Flutter natif n'est pas un client CORS navigateur.
 - Laisser `TRUST_PROXY=false` jusqu'à connaître précisément la chaîne de proxies. Définir ensuite le nombre de sauts ou un sous-réseau contrôlé afin que l'adresse IP utilisée par les limites OTP reste fiable.
 - Utiliser `OTP_DELIVERY_PROVIDER=orange` avec les credentials Orange injectés comme secrets. Faire valider l'application, le sender name et le bundle SMS avant ouverture.
+- Ne jamais définir `OTP_DEVELOPMENT_CODE` en production. Cette option de code fixe, réservée aux tests manuels locaux privés, provoque un refus de démarrage hors développement local.
 
 Le backend refuse de démarrer en production si les secrets critiques, le mot de passe PostgreSQL, la configuration Orange ou les origins HTTPS sont absents ou faibles.
 
