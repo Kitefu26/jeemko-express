@@ -7,11 +7,13 @@ Cette page est une checklist de déploiement. Elle ne choisit ni hébergeur, ni 
 - Servir l'Admin et l'API exclusivement en HTTPS ; le mobile utilise une URL API `https://...` fournie par `--dart-define`.
 - Injecter les variables depuis le secret manager ou l'environnement de la plateforme. Ne jamais copier un `.env` dans une image ou dans Git.
 - Générer quatre secrets longs, aléatoires et distincts : `JWT_ACCESS_SECRET`, `JWT_REFRESH_SECRET`, `OTP_HASH_SECRET`, `OTP_REGISTRATION_TOKEN_SECRET`.
+- Si `OTP_DELIVERY_PROVIDER=twilio` : définir `TWILIO_ACCOUNT_SID`, `TWILIO_AUTH_TOKEN`, `TWILIO_VERIFY_SERVICE_SID` (et optionnel `TWILIO_PHONE_NUMBER`).
 - Renseigner PostgreSQL (`DB_HOST`, `DB_PORT`, `DB_USERNAME`, `DB_PASSWORD`, `DB_NAME`) et activer `DB_SSL=true` si le fournisseur l'exige. Fournir sa CA avec `DB_SSL_CA` ; ne jamais désactiver globalement la vérification TLS.
 - Configurer `REDIS_URL` en `redis://` ou `rediss://` et `TRACKING_REDIS_TTL_SECONDS`.
 - Configurer `CORS_ORIGINS` avec les seules origins web HTTPS autorisées, séparées par des virgules. Flutter natif n'est pas un client CORS navigateur.
 - Laisser `TRUST_PROXY=false` jusqu'à connaître précisément la chaîne de proxies. Définir ensuite le nombre de sauts ou un sous-réseau contrôlé afin que l'adresse IP utilisée par les limites OTP reste fiable.
 - Utiliser `OTP_DELIVERY_PROVIDER=orange` avec les credentials Orange injectés comme secrets. Faire valider l'application, le sender name et le bundle SMS avant ouverture.
+- **Alternative** : `OTP_DELIVERY_PROVIDER=twilio` avec `TWILIO_ACCOUNT_SID`, `TWILIO_AUTH_TOKEN`, `TWILIO_VERIFY_SERVICE_SID` (et optionnel `TWILIO_PHONE_NUMBER` pour envoi SMS direct sans Verify). Créer un Verify Service dans la console Twilio.
 - Ne jamais définir `OTP_DEVELOPMENT_CODE` en production. Cette option de code fixe, réservée aux tests manuels locaux privés, provoque un refus de démarrage hors développement local.
 
 Le backend refuse de démarrer en production si les secrets critiques, le mot de passe PostgreSQL, la configuration Orange ou les origins HTTPS sont absents ou faibles.
