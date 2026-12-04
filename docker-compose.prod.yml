@@ -1,0 +1,186 @@
+# docker-compose.prod.yml — Production deployment for Jeem'ko Express
+# Usage: docker compose -f docker-compose.prod.yml --env-file .env.prod up -d
+#
+# Prerequisites:
+# 1. Copy .env.prod.example to .env.prod and fill in all secrets
+# 2. Configure DNS: api.yourdomain.com, admin.yourdomain.com → server IP
+# 3. Ensure ports 80/443 are open on the server
+
+services:
+  # ──────────────────────────────────────────────
+  # Reverse Proxy + TLS Termination (Caddy - auto HTTPS via Let's Encrypt)
+  # ──────────────────────────────────────────────
+  caddy:
+    image: caddy:2-alpine
+    container_name: jeemko-caddy
+    restart: unless-stopped
+    ports:
+      - "80:80"
+      - "443:443"
+    volumes:
+      - ./Caddyfile:/etc/caddy/Caddyfile:ro
+      - caddy_data:/data
+      - caddy_config:/config
+    environment:
+      - DOMAIN_API=${DOMAIN_API}
+      - DOMAIN_ADMIN=${DOMAIN_ADMIN}
+    networks:
+      - jeemko-frontend
+    healthcheck:
+      test: ["CMD", "caddy", "validate", "--config", "/etc/caddy/Caddyfile"]
+      interval: 30s
+      timeout: 5s
+      retries: 3
+
+  # ──────────────────────────────────────────────
+  # Backend API (NestJS)
+  # ──────────────────────────────────────────────
+  backend:
+    build:
+      context: ./backend
+      dockerfile: Dockerfile
+      target: runtime
+    container_name: jeemko-backend
+    restart: unless-stopped
+    expose:
+      - "3000"
+    environment:
+      - NODE_ENV=production
+      - PORT=3000
+      # Database (use managed PostgreSQL in production)
+      - DB_HOST=${DB_HOST}
+      - DB_PORT=${DB_PORT:-5432}
+      - DB_USERNAME=${DB_USERNAME}
+      - DB_PASSWORD=${DB_PASSWORD}
+      - DB_NAME=${DB_NAME}
+      - DB_SSL=${DB_SSL:-true}
+      - DB_SSL_CA=${DB_SSL_CA}
+      # Redis (use managed Redis in production)
+      - REDIS_URL=${REDIS_URL}
+      - TRACKING_REDIS_TTL_SECONDS=${TRACKING_REDIS_TTL_SECONDS:-300}
+      # Auth
+      - JWT_ACCESS_SECRET=${JWT_ACCESS_SECRET}
+      - JWT_REFRESH_SECRET=${JWT_REFRESH_SECRET}
+      - OTP_HASH_SECRET=${OTP_HASH_SECRET}
+      - OTP_REGISTRATION_TOKEN_SECRET=${OTP_REGISTRATION_TOKEN_SECRET}
+      - OTP_DELIVERY_PROVIDER=${OTP_DELIVERY_PROVIDER:-twilio}
+      # Twilio (if OTP_DELIVERY_PROVIDER=twilio)
+      - TWILIO_ACCOUNT_SID=${TWILIO_ACCOUNT_SID}
+      - TWILIO_AUTH_TOKEN=${TWILIO_AUTH_TOKEN}
+      - TWILIO_VERIFY_SERVICE_SID=${TWILIO_VERIFY_SERVICE_SID}
+      - TWILIO_PHONE_NUMBER=${TWILIO_PHONE_NUMBER}
+      # Orange (if OTP_DELIVERY_PROVIDER=orange)
+      - ORANGE_SMS_CLIENT_ID=${ORANGE_SMS_CLIENT_ID}
+      - ORANGE_SMS_CLIENT_SECRET=${ORANGE_SMS_CLIENT_SECRET}
+      - ORANGE_SMS_SENDER_ADDRESS=${ORANGE_SMS_SENDER_ADDRESS}
+      - ORANGE_SMS_SENDER_NAME=${ORANGE_SMS_SENDER_NAME}
+      # CORS & Security
+      - CORS_ORIGINS=https://${DOMAIN_ADMIN}
+      - TRUST_PROXY=1
+    networks:
+      - jeemko-backend
+      - jeemko-frontend
+    depends_on:
+      - postgres
+      - redis
+    healthcheck:
+      test: ["CMD", "node", "-e", "fetch('http://127.0.0.1:3000/health').then(r=>{if(!r.ok)process.exit(1)}).catch(()=>process.exit(1))"]
+      interval: 30s
+      timeout: 5s
+      start_period: 15s
+      retries: 3
+
+  # ──────────────────────────────────────────────
+  # Admin Dashboard (Next.js Standalone)
+  # ──────────────────────────────────────────────
+  admin:
+    build:
+      context: ./apps/admin
+      dockerfile: Dockerfile
+      target: runtime
+      args:
+        NEXT_PUBLIC_API_BASE_URL: https://${DOMAIN_API}
+    container_name: jeemko-admin
+    restart: unless-stopped
+    expose:
+      - "3000"
+    environment:
+      - NODE_ENV=production
+      - PORT=3000
+      - HOSTNAME=0.0.0.0
+      - NEXT_PUBLIC_API_BASE_URL=https://${DOMAIN_API}
+      # Session cookies (admin domain only)
+      - COOKIE_DOMAIN=${DOMAIN_ADMIN}
+      - COOKIE_SECURE=true
+      - COOKIE_SAME_SITE=lax
+    networks:
+      - jeemko-frontend
+    depends_on:
+      - backend
+    healthcheck:
+      test: ["CMD", "node", "-e", "fetch('http://127.0.0.1:3000').then(r=>{if(!r.ok)process.exit(1)}).catch(()=>process.exit(1))"]
+      interval: 30s
+      timeout: 5s
+      start_period: 15s
+      retries: 3
+
+  # ──────────────────────────────────────────────
+  # PostgreSQL (for self-hosted; comment out if using managed)
+  # ──────────────────────────────────────────────
+  postgres:
+    image: postgres:17-alpine
+    container_name: jeemko-postgres
+    restart: unless-stopped
+    environment:
+      - POSTGRES_DB=${DB_NAME}
+      - POSTGRES_USER=${DB_USERNAME}
+      - POSTGRES_PASSWORD=${DB_PASSWORD}
+    volumes:
+      - postgres_data:/var/lib/postgresql/data
+      - ./database/init.sql:/docker-entrypoint-initdb.d/01-init.sql:ro
+      # Seed only for first deploy; remove after
+      # - ./database/seed.sql:/docker-entrypoint-initdb.d/02-seed.sql:ro
+    ports:
+      - "127.0.0.1:5432:5432"
+    networks:
+      - jeemko-backend
+    healthcheck:
+      test: ["CMD-SHELL", "pg_isready -U ${DB_USERNAME} -d ${DB_NAME}"]
+      interval: 10s
+      timeout: 5s
+      retries: 5
+
+  # ──────────────────────────────────────────────
+  # Redis (for self-hosted; comment out if using managed)
+  # ──────────────────────────────────────────────
+  redis:
+    image: redis:7-alpine
+    container_name: jeemko-redis
+    restart: unless-stopped
+    command: ["redis-server", "--appendonly", "yes", "--requirepass", "${REDIS_PASSWORD}"]
+    volumes:
+      - redis_data:/data
+    ports:
+      - "127.0.0.1:6379:6379"
+    networks:
+      - jeemko-backend
+    healthcheck:
+      test: ["CMD", "redis-cli", "-a", "${REDIS_PASSWORD}", "ping"]
+      interval: 10s
+      timeout: 5s
+      retries: 5
+
+networks:
+  jeemko-frontend:
+    name: jeemko-frontend
+    driver: bridge
+  jeemko-backend:
+    name: jeemko-backend
+    driver: bridge
+    internal: true  # No external access to DB/Redis
+
+volumes:
+  postgres_data:
+  redis_data:
+  caddy_data:
+  caddy_config:

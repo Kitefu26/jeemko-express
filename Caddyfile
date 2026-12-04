@@ -1,0 +1,77 @@
+# Caddyfile — Reverse proxy with automatic HTTPS (Let's Encrypt)
+# Place at project root, referenced by docker-compose.prod.yml
+
+{
+    admin off
+    email admin@${DOMAIN_ADMIN}
+}
+
+# Admin Dashboard
+https://${DOMAIN_ADMIN} {
+    reverse_proxy admin:3000 {
+        header_up Host {host}
+        header_up X-Real-IP {remote}
+        header_up X-Forwarded-For {remote}
+        header_up X-Forwarded-Proto {scheme}
+    }
+
+    # Security headers
+    header {
+        Strict-Transport-Security "max-age=31536000; includeSubDomains"
+        X-Content-Type-Options "nosniff"
+        X-Frame-Options "DENY"
+        Referrer-Policy "strict-origin-when-cross-origin"
+        Permissions-Policy "geolocation=(), microphone=(), camera=()"
+    }
+}
+
+# Backend API
+https://${DOMAIN_API} {
+    reverse_proxy backend:3000 {
+        header_up Host {host}
+        header_up X-Real-IP {remote}
+        header_up X-Forwarded-For {remote}
+        header_up X-Forwarded-Proto {scheme}
+    }
+
+    # WebSocket support for tracking
+    @websocket {
+        header Connection *Upgrade*
+        header Upgrade websocket
+    }
+    reverse_proxy @websocket backend:3000 {
+        header_up Host {host}
+        header_up X-Real-IP {remote}
+        header_up X-Forwarded-For {remote}
+        header_up X-Forwarded-Proto {scheme}
+        header_up Connection {>Connection}
+        header_up Upgrade {>Upgrade}
+    }
+
+    # CORS preflight (handled by backend, but ensure it passes through)
+    @options method OPTIONS
+    respond @options 204 {
+        Access-Control-Allow-Origin "https://${DOMAIN_ADMIN}"
+        Access-Control-Allow-Methods "GET, POST, PUT, PATCH, DELETE, OPTIONS"
+        Access-Control-Allow-Headers "Authorization, Content-Type, X-Requested-With"
+        Access-Control-Allow-Credentials "true"
+        Access-Control-Max-Age "86400"
+    }
+
+    # Security headers
+    header {
+        Strict-Transport-Security "max-age=31536000; includeSubDomains"
+        X-Content-Type-Options "nosniff"
+        X-Frame-Options "DENY"
+        Referrer-Policy "strict-origin-when-cross-origin"
+    }
+}
+
+# Health check endpoint (no auth, HTTP OK for load balancer)
+http://${DOMAIN_API}/health {
+    reverse_proxy backend:3000
+}
+
+http://${DOMAIN_ADMIN}/health {
+    reverse_proxy admin:3000
+}
