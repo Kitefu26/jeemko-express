@@ -1,6 +1,7 @@
 import type { ConfigService } from '@nestjs/config';
 
 import { OrangeSmsOtpProvider } from './orange-sms-otp.provider.js';
+import { TwilioOtpProvider } from './twilio-otp.provider.js';
 import {
   DevelopmentOtpDeliveryProvider,
   type OtpDeliveryProvider,
@@ -16,6 +17,9 @@ export function otpDeliveryProviderFactory(
 
   if (provider === 'orange') {
     return new OrangeSmsOtpProvider(configService);
+  }
+  if (provider === 'twilio') {
+    return new TwilioOtpProvider(configService);
   }
   if (!provider || provider === 'development') {
     return new DevelopmentOtpDeliveryProvider();

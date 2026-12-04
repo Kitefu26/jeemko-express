@@ -30,8 +30,8 @@ export function validateEnvironment(input: Environment): Environment {
   const otpProvider = (
     optionalString(input, 'OTP_DELIVERY_PROVIDER') ?? 'development'
   ).toLowerCase();
-  if (!['development', 'orange'].includes(otpProvider)) {
-    throw new Error('OTP_DELIVERY_PROVIDER doit valoir development ou orange');
+  if (!['development', 'orange', 'twilio'].includes(otpProvider)) {
+    throw new Error('OTP_DELIVERY_PROVIDER doit valoir development, orange ou twilio');
   }
   environment.OTP_DELIVERY_PROVIDER = otpProvider;
   environment.OTP_DEVELOPMENT_CODE = validateDevelopmentOtpCode(
@@ -151,15 +151,26 @@ function validateProductionEnvironment(environment: Environment): void {
   if (new Set(secrets).size !== secrets.length) {
     throw new Error('Les secrets JWT et OTP doivent être distincts');
   }
-  if (environment.OTP_DELIVERY_PROVIDER !== 'orange') {
-    throw new Error('OTP_DELIVERY_PROVIDER=orange est requis en production');
-  }
-  for (const key of [
-    'ORANGE_SMS_CLIENT_ID',
-    'ORANGE_SMS_CLIENT_SECRET',
-    'ORANGE_SMS_SENDER_ADDRESS',
-  ]) {
-    if (!environment[key]) throw new Error(`${key} est requis en production`);
+
+  const otpProvider = String(environment.OTP_DELIVERY_PROVIDER);
+  if (otpProvider === 'orange') {
+    for (const key of [
+      'ORANGE_SMS_CLIENT_ID',
+      'ORANGE_SMS_CLIENT_SECRET',
+      'ORANGE_SMS_SENDER_ADDRESS',
+    ]) {
+      if (!environment[key]) throw new Error(`${key} est requis en production`);
+    }
+  } else if (otpProvider === 'twilio') {
+    for (const key of [
+      'TWILIO_ACCOUNT_SID',
+      'TWILIO_AUTH_TOKEN',
+      'TWILIO_VERIFY_SERVICE_SID',
+    ]) {
+      if (!environment[key]) throw new Error(`${key} est requis en production`);
+    }
+  } else {
+    throw new Error('OTP_DELIVERY_PROVIDER doit valoir orange ou twilio en production');
   }
 }
 
