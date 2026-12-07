@@ -1,0 +1,497 @@
+{
+  "color": {
+    "primary": {
+      "value": "#713817",
+      "type": "color",
+      "description": "Brand primary — buttons, links, key actions"
+    },
+    "primaryDark": {
+      "value": "#3B1D12",
+      "type": "color",
+      "description": "Primary dark — sidebar backgrounds, driver headers"
+    },
+    "primarySoft": {
+      "value": "#9A562B",
+      "type": "color",
+      "description": "Primary soft — accents, gradients, focus rings (unified value)"
+    },
+    "secondary": {
+      "value": "#E8C79F",
+      "type": "color",
+      "description": "Caramel/secondary — brand mark parcel, highlights"
+    },
+    "secondaryLight": {
+      "value": "#F4E4CF",
+      "type": "color",
+      "description": "Secondary light — subtle backgrounds, badges"
+    },
+    "background": {
+      "value": "#F8F3EC",
+      "type": "color",
+      "description": "Page background"
+    },
+    "surface": {
+      "value": "#FFFFFF",
+      "type": "color",
+      "description": "Cards, modals, inputs — elevated surfaces"
+    },
+    "text": {
+      "value": "#251914",
+      "type": "color",
+      "description": "Primary text color"
+    },
+    "muted": {
+      "value": "#756861",
+      "type": "color",
+      "description": "Secondary text, labels, placeholders"
+    },
+    "border": {
+      "value": "#E8DFD6",
+      "type": "color",
+      "description": "Borders, dividers, input outlines"
+    },
+    "success": {
+      "value": "#257A5A",
+      "type": "color",
+      "description": "Success state — delivered, confirmed, online"
+    },
+    "successBg": {
+      "value": "#E7F5EE",
+      "type": "color",
+      "description": "Success background for badges"
+    },
+    "warning": {
+      "value": "#A75D13",
+      "type": "color",
+      "description": "Warning state — pending, assigned, busy"
+    },
+    "warningBg": {
+      "value": "#FFF2DF",
+      "type": "color",
+      "description": "Warning background for badges"
+    },
+    "error": {
+      "value": "#B53D3D",
+      "type": "color",
+      "description": "Error state — cancelled, failed, destructive"
+    },
+    "errorBg": {
+      "value": "#FCE9E7",
+      "type": "color",
+      "description": "Error background for badges"
+    },
+    "info": {
+      "value": "#28719C",
+      "type": "color",
+      "description": "Info state — in-transit, accepted"
+    },
+    "infoBg": {
+      "value": "#E7F3F9",
+      "type": "color",
+      "description": "Info background for badges"
+    },
+    "focusRing": {
+      "value": "#D99046",
+      "type": "color",
+      "description": "Focus-visible outline color"
+    },
+    "shadow": {
+      "value": "rgba(59, 29, 18, 0.09)",
+      "type": "color",
+      "description": "Base shadow color (card elevation)"
+    },
+    "shadowStrong": {
+      "value": "rgba(59, 29, 18, 0.16)",
+      "type": "color",
+      "description": "Strong shadow (modals, phone shell)"
+    },
+    "shadowCard": {
+      "value": "rgba(59, 29, 18, 0.045)",
+      "type": "color",
+      "description": "Subtle card shadow"
+    }
+  },
+  "spacing": {
+    "xs": {
+      "value": 4,
+      "type": "dimension"
+    },
+    "sm": {
+      "value": 8,
+      "type": "dimension"
+    },
+    "md": {
+      "value": 12,
+      "type": "dimension"
+    },
+    "lg": {
+      "value": 16,
+      "type": "dimension"
+    },
+    "xl": {
+      "value": 20,
+      "type": "dimension"
+    },
+    "xxl": {
+      "value": 24,
+      "type": "dimension"
+    },
+    "xxxl": {
+      "value": 32,
+      "type": "dimension"
+    },
+    "huge": {
+      "value": 40,
+      "type": "dimension"
+    }
+  },
+  "radius": {
+    "sm": {
+      "value": 12,
+      "type": "dimension"
+    },
+    "md": {
+      "value": 18,
+      "type": "dimension"
+    },
+    "lg": {
+      "value": 26,
+      "type": "dimension"
+    },
+    "xl": {
+      "value": 36,
+      "type": "dimension"
+    },
+    "full": {
+      "value": 9999,
+      "type": "dimension"
+    }
+  },
+  "shadow": {
+    "sm": {
+      "value": "0 5px 20px {color.shadow}",
+      "type": "shadow",
+      "description": "Card elevation"
+    },
+    "md": {
+      "value": "0 9px 30px {color.shadowCard}",
+      "type": "shadow",
+      "description": "Stats cards, dashboard cards"
+    },
+    "lg": {
+      "value": "0 18px 50px {color.shadow}",
+      "type": "shadow",
+      "description": "Modals, side panels, welcome card"
+    },
+    "xl": {
+      "value": "0 28px 70px {color.shadowStrong}",
+      "type": "shadow",
+      "description": "Phone shell, assignment dialog"
+    }
+  },
+  "typography": {
+    "fontFamily": {
+      "display": {
+        "value": "Manrope, Segoe UI, sans-serif",
+        "type": "fontFamily"
+      },
+      "ui": {
+        "value": "DM Sans, Segoe UI, Arial, sans-serif",
+        "type": "fontFamily"
+      },
+      "mobile": {
+        "value": "Segoe UI, sans-serif",
+        "type": "fontFamily"
+      }
+    },
+    "fontWeight": {
+      "regular": {
+        "value": 400,
+        "type": "fontWeight"
+      },
+      "medium": {
+        "value": 500,
+        "type": "fontWeight"
+      },
+      "semibold": {
+        "value": 600,
+        "type": "fontWeight"
+      },
+      "bold": {
+        "value": 700,
+        "type": "fontWeight"
+      },
+      "extrabold": {
+        "value": 800,
+        "type": "fontWeight"
+      },
+      "black": {
+        "value": 900,
+        "type": "fontWeight"
+      }
+    },
+    "fontSize": {
+      "xs": {
+        "value": 10,
+        "type": "fontSize"
+      },
+      "sm": {
+        "value": 12,
+        "type": "fontSize"
+      },
+      "base": {
+        "value": 14,
+        "type": "fontSize"
+      },
+      "lg": {
+        "value": 16,
+        "type": "fontSize"
+      },
+      "xl": {
+        "value": 18,
+        "type": "fontSize"
+      },
+      "2xl": {
+        "value": 21,
+        "type": "fontSize"
+      },
+      "3xl": {
+        "value": 24,
+        "type": "fontSize"
+      },
+      "4xl": {
+        "value": 28,
+        "type": "fontSize"
+      },
+      "5xl": {
+        "value": 34,
+        "type": "fontSize"
+      },
+      "6xl": {
+        "value": 43,
+        "type": "fontSize"
+      }
+    },
+    "lineHeight": {
+      "tight": {
+        "value": 1.05,
+        "type": "lineHeight"
+      },
+      "snug": {
+        "value": 1.15,
+        "type": "lineHeight"
+      },
+      "normal": {
+        "value": 1.45,
+        "type": "lineHeight"
+      },
+      "relaxed": {
+        "value": 1.6,
+        "type": "lineHeight"
+      }
+    },
+    "letterSpacing": {
+      "tight": {
+        "value": "-0.045em",
+        "type": "letterSpacing"
+      },
+      "normal": {
+        "value": "0",
+        "type": "letterSpacing"
+      },
+      "wide": {
+        "value": "0.05em",
+        "type": "letterSpacing"
+      },
+      "wider": {
+        "value": "0.12em",
+        "type": "letterSpacing"
+      },
+      "widest": {
+        "value": "0.18em",
+        "type": "letterSpacing"
+      }
+    }
+  },
+  "breakpoints": {
+    "xs": {
+      "value": 430,
+      "type": "dimension",
+      "description": "Small mobile"
+    },
+    "sm": {
+      "value": 720,
+      "type": "dimension",
+      "description": "Mobile / large phone"
+    },
+    "md": {
+      "value": 960,
+      "type": "dimension",
+      "description": "Tablet portrait"
+    },
+    "lg": {
+      "value": 1200,
+      "type": "dimension",
+      "description": "Desktop"
+    },
+    "xl": {
+      "value": 1460,
+      "type": "dimension",
+      "description": "Wide desktop (admin content max-width)"
+    }
+  },
+  "zIndex": {
+    "dropdown": {
+      "value": 10,
+      "type": "number"
+    },
+    "sticky": {
+      "value": 20,
+      "type": "number"
+    },
+    "modal": {
+      "value": 50,
+      "type": "number"
+    },
+    "toast": {
+      "value": 80,
+      "type": "number"
+    },
+    "tooltip": {
+      "value": 90,
+      "type": "number"
+    }
+  },
+  "transition": {
+    "fast": {
+      "value": "150ms",
+      "type": "duration"
+    },
+    "normal": {
+      "value": "180ms",
+      "type": "duration"
+    },
+    "slow": {
+      "value": "250ms",
+      "type": "duration"
+    }
+  },
+  "component": {
+    "button": {
+      "radius": {
+        "value": "{radius.sm}",
+        "type": "dimension"
+      },
+      "fontWeight": {
+        "value": "{typography.fontWeight.bold}",
+        "type": "fontWeight"
+      },
+      "iconGap": {
+        "value": 8,
+        "type": "dimension"
+      }
+    },
+    "input": {
+      "height": {
+        "value": 54,
+        "type": "dimension"
+      },
+      "radius": {
+        "value": "{radius.sm}",
+        "type": "dimension"
+      },
+      "focusRingWidth": {
+        "value": 4,
+        "type": "dimension"
+      },
+      "focusRingColor": {
+        "value": "{color.primarySoft}",
+        "type": "color"
+      }
+    },
+    "card": {
+      "radius": {
+        "value": "{radius.md}",
+        "type": "dimension"
+      },
+      "borderWidth": {
+        "value": 1,
+        "type": "dimension"
+      },
+      "borderColor": {
+        "value": "{color.border}",
+        "type": "color"
+      },
+      "shadow": {
+        "value": "{shadow.md}",
+        "type": "shadow"
+      }
+    },
+    "badge": {
+      "radius": {
+        "value": "{radius.full}",
+        "type": "dimension"
+      },
+      "fontSize": {
+        "value": "{typography.fontSize.xs}",
+        "type": "fontSize"
+      },
+      "fontWeight": {
+        "value": "{typography.fontWeight.extrabold}",
+        "type": "fontWeight"
+      },
+      "paddingX": {
+        "value": 9,
+        "type": "dimension"
+      },
+      "paddingY": {
+        "value": 5,
+        "type": "dimension"
+      },
+      "minHeight": {
+        "value": 27,
+        "type": "dimension"
+      }
+    },
+    "avatar": {
+      "radius": {
+        "value": "{radius.full}",
+        "type": "dimension"
+      },
+      "fontWeight": {
+        "value": "{typography.fontWeight.black}",
+        "type": "fontWeight"
+      }
+    },
+    "dialog": {
+      "radius": {
+        "value": "{radius.lg}",
+        "type": "dimension"
+      },
+      "maxWidth": {
+        "value": 610,
+        "type": "dimension"
+      },
+      "shadow": {
+        "value": "{shadow.xl}",
+        "type": "shadow"
+      }
+    }
+  },
+  "$themes": [
+    {
+      "name": "light",
+      "selectedTokenSets": [
+        "color",
+        "shadow"
+      ]
+    },
+    {
+      "name": "dark",
+      "selectedTokenSets": [
+        "colorDark",
+        "shadowDark"
+      ]
+    }
+  ]
+}

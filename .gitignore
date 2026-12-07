@@ -68,7 +68,7 @@ apps/admin/tokens.css
 apps/mobile/lib/app/theme/app_tokens.dart
 
 # Fly.io config (project-specific, not shared)
-*/fly.toml
+**/fly.toml
 
 # CI/CD artifacts
 *.artifact
@@ -76,3 +76,12 @@ apps/mobile/lib/app/theme/app_tokens.dart
 # Database local
 database/*.db
 database/*.sqlite
+
+# Local files
+CLAUDE.md
+JOURNAL.md
+apps/mobile/devtools_options.yaml
+apps/mobile/windows/
+apps/mobile/README.md
+apps/mobile/analysis_options.yaml
+apps/mobile/.metadata

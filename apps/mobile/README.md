@@ -96,7 +96,7 @@ Les modèles `AppUser`, `UserRole`, `UserStatus` et `AuthSession` parsèrent str
 - `/welcome`, `/auth/phone`, `/auth/otp`, `/auth/complete-profile` ;
 - `/client/home`, `/client/deliveries`, `/client/deliveries/new`, `/client/deliveries/:id`, `/client/notifications`, `/client/profile` ;
 - `/driver/courses`, `/driver/active`, `/driver/notifications`, `/driver/profile` ;
-- `/dev/client`, `/dev/driver` : raccourcis disponibles uniquement dans les builds de développement ; ils sont absents des builds de production.
+- `/dev/client`, `/dev/driver` : raccourcis disponibles depuis Welcome et l’écran OTP uniquement dans les builds de développement pour tester les interfaces sans OTP ni session ; ils sont absents des builds de production et ne permettent pas les appels nécessitant une authentification.
 
 ## Validation
 

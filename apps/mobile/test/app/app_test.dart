@@ -108,6 +108,44 @@ void main() {
     expect(find.byType(NavigationDestination), findsNWidgets(4));
   });
 
+  testWidgets('Welcome donne accès aux espaces de test sans OTP', (
+    tester,
+  ) async {
+    final router = await pumpApp(tester);
+
+    await tester.tap(find.text('Tester l’espace Client (sans OTP)'));
+    await tester.pumpAndSettle();
+    expect(find.text('Livraisons'), findsOneWidget);
+
+    router.go(AppRoutes.welcome);
+    await tester.pumpAndSettle();
+    final driverShortcut = find.text('Tester l’espace Livreur (sans OTP)');
+    await tester.ensureVisible(driverShortcut);
+    await tester.tap(driverShortcut);
+    await tester.pumpAndSettle();
+    expect(find.text('Course active'), findsOneWidget);
+  });
+
+  testWidgets('écran OTP permet de rejoindre les espaces de test en debug', (
+    tester,
+  ) async {
+    final router = await pumpApp(tester, initialLocation: AppRoutes.authOtp);
+
+    final clientShortcut = find.text('Ignorer l’OTP — tester Client');
+    await tester.ensureVisible(clientShortcut);
+    await tester.tap(clientShortcut);
+    await tester.pumpAndSettle();
+    expect(find.text('Livraisons'), findsOneWidget);
+
+    router.go(AppRoutes.authOtp);
+    await tester.pumpAndSettle();
+    final driverShortcut = find.text('Ignorer l’OTP — tester Livreur');
+    await tester.ensureVisible(driverShortcut);
+    await tester.tap(driverShortcut);
+    await tester.pumpAndSettle();
+    expect(find.text('Course active'), findsOneWidget);
+  });
+
   testWidgets('les écrans structurants se rendent à 390 × 844', (tester) async {
     tester.view.physicalSize = const Size(390, 844);
     tester.view.devicePixelRatio = 1;

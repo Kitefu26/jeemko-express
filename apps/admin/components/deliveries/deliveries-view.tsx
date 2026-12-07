@@ -1,20 +1,19 @@
 "use client";
 
-import { Eye, RefreshCw, Search, UserPlus } from "lucide-react";
+import { RefreshCw, Search } from "lucide-react";
 import { useMemo, useState } from "react";
 
 import { DeliveryDetail } from "@/components/deliveries/delivery-detail";
 import { DriverAssignmentDialog } from "@/components/deliveries/driver-assignment-dialog";
-import { StatusBadge } from "@/components/deliveries/status-badge";
 import { searchDeliveries } from "@/lib/deliveries/dashboard";
 import { formatDeliveryDate, formatXof, shortId } from "@/lib/deliveries/formatters";
 import {
   DELIVERY_STATUSES,
   DELIVERY_STATUS_META,
-  isDeliveryAssignable,
   type AdminDelivery,
   type DeliveryStatus,
 } from "@/lib/deliveries/types";
+import { Badge, Button, Card, Input, Table, type Column } from "@/components/ui";
 
 interface DeliveriesViewProps {
   deliveries: AdminDelivery[];
@@ -41,54 +40,64 @@ export function DeliveriesView({ deliveries, selectedStatus, loading, error, ini
     [assignmentId, deliveries],
   );
 
+  const columns = useMemo<Column<AdminDelivery>[]>(() => [
+    { key: 'tracking', header: 'Tracking', accessor: (d) => <strong>{d.trackingNumber}</strong> },
+    { key: 'client', header: 'Client', accessor: (d) => shortId(d.customerId) },
+    { key: 'pickup', header: 'Départ', accessor: (d) => d.pickupAddress },
+    { key: 'delivery', header: 'Destination', accessor: (d) => d.deliveryAddress },
+    { key: 'price', header: 'Prix', accessor: (d) => formatXof(d.price), align: 'right', className: 'font-semibold text-[var(--color-primary)]' },
+    { key: 'status', header: 'Statut', accessor: (d) => <Badge variant={d.status as 'success' | 'warning' | 'error' | 'info' | 'muted' | 'primary'} dot /> },
+    { key: 'driver', header: 'Livreur', accessor: (d) => d.driverId ? shortId(d.driverId) : 'Non assigné' },
+    { key: 'date', header: 'Date', accessor: (d) => formatDeliveryDate(d.createdAt) },
+  ], []);
+
   return (
     <>
-      <section className="delivery-toolbar" aria-label="Filtres livraisons">
-        <div className="filter-row">
-          <button className={!selectedStatus ? "active" : undefined} onClick={() => onStatusChange(undefined)} type="button">Toutes</button>
+      <Card variant="bordered" padding="md">
+        <div className="filter-row" style={{ display: 'flex', flexWrap: 'wrap', gap: '8px', marginBottom: '12px' }}>
+          <Badge variant={!selectedStatus ? 'primary' : 'muted'} onClick={() => onStatusChange(undefined)} style={{ cursor: 'pointer' }}>Toutes</Badge>
           {DELIVERY_STATUSES.map((status) => (
-            <button className={selectedStatus === status ? "active" : undefined} key={status} onClick={() => onStatusChange(status)} type="button">
+            <Badge key={status} variant={selectedStatus === status ? 'primary' : 'muted'} onClick={() => onStatusChange(status)} style={{ cursor: 'pointer' }}>
               {DELIVERY_STATUS_META[status].label}
-            </button>
+            </Badge>
           ))}
         </div>
-        <div className="toolbar-actions">
-          <label className="delivery-search">
-            <Search size={17} /><span className="sr-only">Rechercher</span>
-            <input onChange={(event) => setQuery(event.target.value)} placeholder="Tracking, destinataire, adresse…" type="search" value={query} />
-          </label>
-          <button className="refresh-button" disabled={loading} onClick={onRetry} type="button"><RefreshCw size={17} /> Actualiser</button>
+        <div style={{ display: 'flex', gap: '12px', alignItems: 'center', flexWrap: 'wrap' }}>
+          <Input
+            placeholder="Tracking, destinataire, adresse…"
+            value={query}
+            onChange={(event) => setQuery(event.target.value)}
+            style={{ maxWidth: '440px', flex: 1 }}
+            prefixIcon={<Search size={17} />}
+          />
+          <Button variant="secondary" onClick={onRetry} disabled={loading} icon={<RefreshCw size={17} />}> Actualiser</Button>
         </div>
-      </section>
-      {loading && <section className="data-state" aria-live="polite"><span className="loader" /> Chargement des livraisons…</section>}
-      {!loading && error && (
-        <section className="data-state data-state--error" role="alert"><strong>Chargement impossible</strong><p>{error}</p><button onClick={onRetry} type="button">Réessayer</button></section>
-      )}
-      {!loading && !error && filtered.length === 0 && (
-        <section className="data-state"><strong>Aucune livraison trouvée.</strong><p>{query ? "Modifiez votre recherche locale." : "Ce filtre ne contient aucune livraison."}</p></section>
-      )}
+      </Card>
+
+      {loading && <Card padding="lg"><div className="text-center text-[var(--color-muted)]"><span className="loader mr-2" /> Chargement des livraisons…</div></Card>}
+      {!loading && error && <Card variant="bordered" padding="lg"><div className="text-center text-[var(--color-error)]"><strong>Chargement impossible</strong><p>{error}</p><Button variant="secondary" onClick={onRetry} type="button">Réessayer</Button></div></Card>}
+      {!loading && !error && filtered.length === 0 && <Card padding="lg"><div className="text-center text-[var(--color-muted)]"><strong>Aucune livraison trouvée.</strong><p>{query ? "Modifiez votre recherche locale." : "Ce filtre ne contient aucune livraison."}</p></div></Card>}
+
       {!loading && !error && filtered.length > 0 && (
-        <section className="delivery-table-card">
-          <div className="table-summary"><strong>{filtered.length} livraison{filtered.length > 1 ? "s" : ""}</strong><span>Tri serveur : plus récentes d’abord</span></div>
-          <div className="table-scroll">
-            <table>
-              <thead><tr><th>Tracking</th><th>Client</th><th>Départ</th><th>Destination</th><th>Prix</th><th>Statut</th><th>Livreur</th><th>Date</th><th><span className="sr-only">Action</span></th></tr></thead>
-              <tbody>{filtered.map((delivery) => (
-                <tr key={delivery.id}>
-                  <td><strong>{delivery.trackingNumber}</strong></td>
-                  <td title={delivery.customerId}>{shortId(delivery.customerId)}</td>
-                  <td>{delivery.pickupAddress}</td><td>{delivery.deliveryAddress}</td>
-                  <td className="price-cell">{formatXof(delivery.price)}</td>
-                  <td><StatusBadge status={delivery.status} /></td>
-                  <td title={delivery.driverId ?? undefined}>{delivery.driverId ? shortId(delivery.driverId) : "Non assigné"}</td>
-                  <td>{formatDeliveryDate(delivery.createdAt)}</td>
-                  <td><div className="row-actions"><button aria-label={`Voir ${delivery.trackingNumber}`} className="icon-button" onClick={() => setSelectedId(delivery.id)} type="button"><Eye size={18} /></button>{isDeliveryAssignable(delivery.status) && <button aria-label={`Affecter ${delivery.trackingNumber}`} className="assign-row-button" onClick={() => setAssignmentId(delivery.id)} type="button"><UserPlus size={16} /> Affecter</button>}</div></td>
-                </tr>
-              ))}</tbody>
-            </table>
+        <Card padding="none">
+          <div className="px-4 py-3 border-b border-[var(--color-border)]">
+            <strong>{filtered.length} livraison{filtered.length > 1 ? 's' : ''}</strong>
           </div>
-        </section>
+          <Table
+            columns={columns}
+            data={filtered}
+            keyAccessor={(d) => d.id}
+            selectable
+            onSelectionChange={() => {}}
+            rowClassName={(d) => {
+              if (d.status === 'DELIVERED') return 'bg-[var(--color-success-bg)]/30';
+              if (d.status === 'CANCELLED' || d.status === 'FAILED') return 'bg-[var(--color-error-bg)]/30';
+              return '';
+            }}
+          />
+        </Card>
       )}
+
       {selected && <DeliveryDetail delivery={selected} onClose={() => setSelectedId(null)} />}
       {assignment && (
         <DriverAssignmentDialog

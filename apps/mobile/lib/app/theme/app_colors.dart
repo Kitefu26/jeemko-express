@@ -1,18 +1,28 @@
+// Auto-generated from tokens.json — DO NOT EDIT DIRECTLY
+// Re-exports from AppTokens for backward compatibility
+
 import 'package:flutter/material.dart';
+import 'app_tokens.dart';
 
 abstract final class AppColors {
-  static const primary = Color(0xFF713817);
-  static const primaryDark = Color(0xFF3B1D12);
-  static const primarySoft = Color(0xFF9A562B);
-  static const caramel = Color(0xFFE8C79F);
-  static const caramelLight = Color(0xFFF4E4CF);
-  static const background = Color(0xFFF8F3EC);
-  static const surface = Color(0xFFFFFFFF);
-  static const text = Color(0xFF251914);
-  static const muted = Color(0xFF756861);
-  static const border = Color(0xFFE8DFD6);
-  static const success = Color(0xFF257A5A);
-  static const warning = Color(0xFFA75D13);
-  static const error = Color(0xFFB53D3D);
-  static const info = Color(0xFF28719C);
+  static const Color primary = AppTokens.primary;
+  static const Color primaryDark = AppTokens.primaryDark;
+  static const Color primarySoft = AppTokens.primarySoft;
+  static const Color caramel = AppTokens.secondary;
+  static const Color caramelLight = AppTokens.secondaryLight;
+  static const Color background = AppTokens.background;
+  static const Color surface = AppTokens.surface;
+  static const Color text = AppTokens.text;
+  static const Color muted = AppTokens.muted;
+  static const Color border = AppTokens.border;
+  static const Color success = AppTokens.success;
+  static const Color warning = AppTokens.warning;
+  static const Color error = AppTokens.error;
+  static const Color info = AppTokens.info;
+
+  // Background colors for badges
+  static const Color successBg = AppTokens.successBg;
+  static const Color warningBg = AppTokens.warningBg;
+  static const Color errorBg = AppTokens.errorBg;
+  static const Color infoBg = AppTokens.infoBg;
 }

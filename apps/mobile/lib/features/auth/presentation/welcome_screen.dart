@@ -1,3 +1,4 @@
+import 'package:flutter/foundation.dart';
 import 'package:flutter/material.dart';
 import 'package:go_router/go_router.dart';
 
@@ -61,6 +62,21 @@ class WelcomeScreen extends StatelessWidget {
                             label: 'Continuer avec mon numéro',
                             onPressed: () => context.go(AppRoutes.authPhone),
                           ),
+                          if (kDebugMode) ...[
+                            const SizedBox(height: 8),
+                            TextButton(
+                              onPressed: () => context.go(AppRoutes.devClient),
+                              child: const Text(
+                                'Tester l’espace Client (sans OTP)',
+                              ),
+                            ),
+                            TextButton(
+                              onPressed: () => context.go(AppRoutes.devDriver),
+                              child: const Text(
+                                'Tester l’espace Livreur (sans OTP)',
+                              ),
+                            ),
+                          ],
                           const SizedBox(height: 16),
                           Text(
                             'Rapide  •  Fiable  •  Partout à Dakar',

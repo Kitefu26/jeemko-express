@@ -1,32 +1,35 @@
-import 'package:flutter/material.dart';
+// Auto-generated from tokens.json — DO NOT EDIT DIRECTLY
+// Re-exports from AppTokens for backward compatibility
 
-import 'app_colors.dart';
+import 'package:flutter/material.dart';
+import 'app_tokens.dart';
 
 abstract final class AppTypography {
-  static const fontFamily = 'Segoe UI';
-  static const textTheme = TextTheme(
+  static const String fontFamily = AppTokens.fontFamilyMobile;
+
+  static const TextTheme textTheme = TextTheme(
     displayLarge: TextStyle(
-      fontSize: 43,
+      fontSize: AppTokens.fontSize6xl,
       fontWeight: FontWeight.w800,
       height: 1.05,
     ),
     headlineLarge: TextStyle(
-      fontSize: 28,
+      fontSize: AppTokens.fontSize4xl,
       fontWeight: FontWeight.w800,
       height: 1.15,
     ),
     headlineMedium: TextStyle(
-      fontSize: 23,
+      fontSize: AppTokens.fontSize3xl,
       fontWeight: FontWeight.w800,
       height: 1.2,
     ),
-    titleLarge: TextStyle(fontSize: 21, fontWeight: FontWeight.w800),
-    titleMedium: TextStyle(fontSize: 16, fontWeight: FontWeight.w700),
-    bodyLarge: TextStyle(fontSize: 16, height: 1.5),
-    bodyMedium: TextStyle(fontSize: 14, height: 1.45),
-    bodySmall: TextStyle(fontSize: 12, height: 1.4, color: AppColors.muted),
-    labelLarge: TextStyle(fontSize: 14, fontWeight: FontWeight.w700),
-    labelMedium: TextStyle(fontSize: 12, fontWeight: FontWeight.w700),
-    labelSmall: TextStyle(fontSize: 10, fontWeight: FontWeight.w600),
+    titleLarge: TextStyle(fontSize: AppTokens.fontSize2xl, fontWeight: FontWeight.w800),
+    titleMedium: TextStyle(fontSize: AppTokens.fontSizeXl, fontWeight: FontWeight.w700),
+    bodyLarge: TextStyle(fontSize: AppTokens.fontSizeLg, height: 1.5),
+    bodyMedium: TextStyle(fontSize: AppTokens.fontSizeBase, height: 1.45),
+    bodySmall: TextStyle(fontSize: AppTokens.fontSizeSm, height: 1.4, color: AppTokens.muted),
+    labelLarge: TextStyle(fontSize: AppTokens.fontSizeBase, fontWeight: FontWeight.w700),
+    labelMedium: TextStyle(fontSize: AppTokens.fontSizeSm, fontWeight: FontWeight.w700),
+    labelSmall: TextStyle(fontSize: AppTokens.fontSizeXs, fontWeight: FontWeight.w600),
   );
 }

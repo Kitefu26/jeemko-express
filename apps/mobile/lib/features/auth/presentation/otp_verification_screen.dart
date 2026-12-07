@@ -1,3 +1,4 @@
+import 'package:flutter/foundation.dart';
 import 'package:flutter/material.dart';
 import 'package:flutter/services.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
@@ -103,6 +104,21 @@ class _OtpVerificationScreenState extends ConsumerState<OtpVerificationScreen> {
                 label: verifying ? 'V\u00e9rification\u2026' : 'V\u00e9rifier',
                 onPressed: flow.isBusy ? null : _verify,
               ),
+              if (kDebugMode) ...[
+                const SizedBox(height: 8),
+                TextButton(
+                  onPressed: flow.isBusy
+                      ? null
+                      : () => context.go(AppRoutes.devClient),
+                  child: const Text('Ignorer l’OTP — tester Client'),
+                ),
+                TextButton(
+                  onPressed: flow.isBusy
+                      ? null
+                      : () => context.go(AppRoutes.devDriver),
+                  child: const Text('Ignorer l’OTP — tester Livreur'),
+                ),
+              ],
               const SizedBox(height: 12),
               if (flow.secondsUntilResend > 0)
                 Text(
