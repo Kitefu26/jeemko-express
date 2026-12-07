@@ -24,7 +24,9 @@ pnpm-debug.log*
 .env
 .env.*
 !.env.example
+!.env.*.example
 !**/.env.example
+!**/.env.*.example
 
 # OS metadata
 .DS_Store
@@ -33,3 +35,44 @@ Thumbs.db
 # Local browser and visual-check artifacts
 .capture-profile/
 .visual-check/
+
+# IDE / Editor
+.vscode/
+.idea/
+*.swp
+*.swo
+
+# Admin (Next.js) build artifacts
+apps/admin/.next/
+apps/admin/out/
+apps/admin/playwright-report/
+apps/admin/test-results/
+apps/admin/tests/
+apps/admin/playwright.config.ts
+
+# Mobile (Flutter) build artifacts
+apps/mobile/build/
+apps/mobile/.dart_tool/
+apps/mobile/.flutter-plugins
+apps/mobile/.flutter-plugins-dependencies
+apps/mobile/.metadata
+apps/mobile/*.lock
+apps/mobile/*.zip
+
+# Backend (NestJS) build artifacts
+backend/dist/
+backend/coverage/
+
+# Design tokens generated (generated from tokens.json)
+apps/admin/tokens.css
+apps/mobile/lib/app/theme/app_tokens.dart
+
+# Fly.io config (project-specific, not shared)
+*/fly.toml
+
+# CI/CD artifacts
+*.artifact
+
+# Database local
+database/*.db
+database/*.sqlite
