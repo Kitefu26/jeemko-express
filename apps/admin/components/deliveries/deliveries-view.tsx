@@ -1,6 +1,6 @@
 "use client";
 
-import { RefreshCw, Search } from "lucide-react";
+import { RefreshCw, Search, ChevronRight } from "lucide-react";
 import { useMemo, useState } from "react";
 
 import { DeliveryDetail } from "@/components/deliveries/delivery-detail";
@@ -13,7 +13,7 @@ import {
   type AdminDelivery,
   type DeliveryStatus,
 } from "@/lib/deliveries/types";
-import { Badge, Button, Card, Input, Table, type Column } from "@/components/ui";
+import { Button, Card, Input, Table, Text, Flex, Box, Badge, StatusBadge } from "@/components/ui";
 
 interface DeliveriesViewProps {
   deliveries: AdminDelivery[];
@@ -26,63 +26,162 @@ interface DeliveriesViewProps {
   onDeliveriesChanged?(): void;
 }
 
+const statusVariants: Record<DeliveryStatus, 'success' | 'warning' | 'error' | 'info' | 'muted' | 'primary'> = {
+  PENDING: 'warning',
+  CONFIRMED: 'info',
+  ASSIGNED: 'info',
+  ACCEPTED: 'primary',
+  PICKED_UP: 'primary',
+  IN_TRANSIT: 'info',
+  DELIVERED: 'success',
+  CANCELLED: 'error',
+  FAILED: 'error',
+};
+
 export function DeliveriesView({ deliveries, selectedStatus, loading, error, initialDeliveryId, onStatusChange, onRetry, onDeliveriesChanged }: DeliveriesViewProps) {
   const [query, setQuery] = useState("");
   const [selectedId, setSelectedId] = useState<string | null>(initialDeliveryId ?? null);
   const [assignmentId, setAssignmentId] = useState<string | null>(null);
   const filtered = useMemo(() => searchDeliveries(deliveries, query), [deliveries, query]);
-  const selected = useMemo(
-    () => deliveries.find((delivery) => delivery.id === selectedId) ?? null,
-    [deliveries, selectedId],
-  );
-  const assignment = useMemo(
-    () => deliveries.find((delivery) => delivery.id === assignmentId) ?? null,
-    [assignmentId, deliveries],
-  );
+  const selected = useMemo(() => deliveries.find((delivery) => delivery.id === selectedId) ?? null, [deliveries, selectedId]);
+  const assignment = useMemo(() => deliveries.find((delivery) => delivery.id === assignmentId) ?? null, [assignmentId, deliveries]);
 
-  const columns = useMemo<Column<AdminDelivery>[]>(() => [
-    { key: 'tracking', header: 'Tracking', accessor: (d) => <strong>{d.trackingNumber}</strong> },
-    { key: 'client', header: 'Client', accessor: (d) => shortId(d.customerId) },
-    { key: 'pickup', header: 'Départ', accessor: (d) => d.pickupAddress },
-    { key: 'delivery', header: 'Destination', accessor: (d) => d.deliveryAddress },
-    { key: 'price', header: 'Prix', accessor: (d) => formatXof(d.price), align: 'right', className: 'font-semibold text-[var(--color-primary)]' },
-    { key: 'status', header: 'Statut', accessor: (d) => <Badge variant={d.status as 'success' | 'warning' | 'error' | 'info' | 'muted' | 'primary'} dot /> },
-    { key: 'driver', header: 'Livreur', accessor: (d) => d.driverId ? shortId(d.driverId) : 'Non assigné' },
-    { key: 'date', header: 'Date', accessor: (d) => formatDeliveryDate(d.createdAt) },
+  const columns = useMemo<import("@/components/ui/Table").Column<AdminDelivery>[]>(() => [
+    {
+      key: 'tracking',
+      header: 'Tracking',
+      accessor: (d) => <strong>{d.trackingNumber}</strong>
+    },
+    {
+      key: 'client',
+      header: 'Client',
+      accessor: (d) => shortId(d.customerId)
+    },
+    {
+      key: 'pickup',
+      header: 'Départ',
+      accessor: (d) => d.pickupAddress
+    },
+    {
+      key: 'delivery',
+      header: 'Destination',
+      accessor: (d) => d.deliveryAddress
+    },
+    {
+      key: 'price',
+      header: 'Prix',
+      accessor: (d) => formatXof(d.price),
+      align: 'right',
+      cellClassName: 'font-semibold text-[var(--color-primary)]'
+    },
+    {
+      key: 'status',
+      header: 'Statut',
+      accessor: (d) => <StatusBadge status={d.status} dot size="sm" />
+    },
+    {
+      key: 'driver',
+      header: 'Livreur',
+      accessor: (d) => d.driverId ? shortId(d.driverId) : 'Non assigné'
+    },
+    {
+      key: 'date',
+      header: 'Date',
+      accessor: (d) => formatDeliveryDate(d.createdAt)
+    },
   ], []);
 
   return (
     <>
-      <Card variant="bordered" padding="md">
-        <div className="filter-row" style={{ display: 'flex', flexWrap: 'wrap', gap: '8px', marginBottom: '12px' }}>
-          <Badge variant={!selectedStatus ? 'primary' : 'muted'} onClick={() => onStatusChange(undefined)} style={{ cursor: 'pointer' }}>Toutes</Badge>
-          {DELIVERY_STATUSES.map((status) => (
-            <Badge key={status} variant={selectedStatus === status ? 'primary' : 'muted'} onClick={() => onStatusChange(status)} style={{ cursor: 'pointer' }}>
-              {DELIVERY_STATUS_META[status].label}
+      {/* Toolbar */}
+      <Card variant="outlined" padding="md">
+        <Flex direction="column" gap="var(--spacing-md)">
+          {/* Status Filters */}
+          <Flex gap="var(--spacing-sm)" wrap alignItems="center">
+            <Text variant="label-sm" style={{ color: 'var(--color-muted)', whiteSpace: 'nowrap' }}>Filtres :</Text>
+            <Badge
+              variant={!selectedStatus ? 'primary' : 'muted'}
+              onClick={() => onStatusChange(undefined)}
+              style={{ cursor: 'pointer' }}
+            >
+              Toutes
             </Badge>
-          ))}
-        </div>
-        <div style={{ display: 'flex', gap: '12px', alignItems: 'center', flexWrap: 'wrap' }}>
-          <Input
-            placeholder="Tracking, destinataire, adresse…"
-            value={query}
-            onChange={(event) => setQuery(event.target.value)}
-            style={{ maxWidth: '440px', flex: 1 }}
-            prefixIcon={<Search size={17} />}
-          />
-          <Button variant="secondary" onClick={onRetry} disabled={loading} icon={<RefreshCw size={17} />}> Actualiser</Button>
-        </div>
+            {DELIVERY_STATUSES.map((status) => (
+              <Badge
+                key={status}
+                variant={selectedStatus === status ? 'primary' : 'muted'}
+                onClick={() => onStatusChange(status)}
+                style={{ cursor: 'pointer' }}
+              >
+                {DELIVERY_STATUS_META[status].label}
+              </Badge>
+            ))}
+          </Flex>
+
+          {/* Search + Actions */}
+          <Flex gap="var(--spacing-md)" wrap alignItems="center">
+            <Input
+              placeholder="Tracking, destinataire, adresse…"
+              value={query}
+              onChange={(event) => setQuery(event.target.value)}
+              style={{ maxWidth: '440px', flex: 1 }}
+              icon={<Search size={17} />}
+              iconPosition="left"
+            />
+            <Button variant="secondary" onClick={onRetry} disabled={loading} icon={<RefreshCw size={17} />}> Actualiser</Button>
+          </Flex>
+        </Flex>
       </Card>
 
-      {loading && <Card padding="lg"><div className="text-center text-[var(--color-muted)]"><span className="loader mr-2" /> Chargement des livraisons…</div></Card>}
-      {!loading && error && <Card variant="bordered" padding="lg"><div className="text-center text-[var(--color-error)]"><strong>Chargement impossible</strong><p>{error}</p><Button variant="secondary" onClick={onRetry} type="button">Réessayer</Button></div></Card>}
-      {!loading && !error && filtered.length === 0 && <Card padding="lg"><div className="text-center text-[var(--color-muted)]"><strong>Aucune livraison trouvée.</strong><p>{query ? "Modifiez votre recherche locale." : "Ce filtre ne contient aucune livraison."}</p></div></Card>}
+      {loading && (
+        <Card padding="lg">
+          <Flex alignItems="center" justifyContent="center" gap="var(--spacing-md)" style={{ minHeight: '120px' }}>
+            <svg className="animate-spin" width={24} height={24} viewBox="0 0 24 24" fill="none" xmlns="http://www.w3.org/2000/svg" aria-hidden="true">
+              <circle className="opacity-25" cx="12" cy="12" r="10" stroke="var(--color-primary)" strokeWidth="3" />
+              <path className="opacity-75" fill="var(--color-primary)" d="M4 12a8 8 0 018-8V0C5.373 0 0 5.373 0 12h4zm2 5.291A7.962 7.962 0 014 12H0c0 3.042 1.135 5.824 3 7.938l3-2.647z" />
+            </svg>
+            <Text variant="body-md" style={{ color: 'var(--color-muted)' }}>Chargement des livraisons…</Text>
+          </Flex>
+        </Card>
+      )}
+
+      {!loading && error && (
+        <Card variant="outlined" padding="lg" style={{ borderColor: 'var(--color-error)' }}>
+          <Flex direction="column" alignItems="center" gap="var(--spacing-md)" style={{ textAlign: 'center', color: 'var(--color-error)' }}>
+            <Text variant="heading-md">Chargement impossible</Text>
+            <Text variant="body-md">{error}</Text>
+            <Button variant="secondary" onClick={onRetry} type="button">Réessayer</Button>
+          </Flex>
+        </Card>
+      )}
+
+      {!loading && !error && filtered.length === 0 && (
+        <Card padding="xl">
+          <Flex direction="column" alignItems="center" gap="var(--spacing-md)" style={{ textAlign: 'center' }}>
+            <Box style={{ width: '64px', height: '64px', display: 'grid', placeItems: 'center', borderRadius: 'var(--radius-xl)', background: 'var(--color-primary-soft) / 0.1', color: 'var(--color-primary)' }}>
+              <svg width={32} height={32} viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="1.5" aria-hidden="true">
+                <path d="M21 21l-6-6m2-5a7 7 0 11-14 0 7 7 0 0114 0z" />
+              </svg>
+            </Box>
+            <Flex direction="column" gap="var(--spacing-xs)">
+              <Text variant="heading-md">Aucune livraison trouvée</Text>
+              <Text variant="body-md" style={{ color: 'var(--color-muted)' }}>
+                {query ? "Modifiez votre recherche." : "Ce filtre ne contient aucune livraison."}
+              </Text>
+            </Flex>
+          </Flex>
+        </Card>
+      )}
 
       {!loading && !error && filtered.length > 0 && (
-        <Card padding="none">
-          <div className="px-4 py-3 border-b border-[var(--color-border)]">
-            <strong>{filtered.length} livraison{filtered.length > 1 ? 's' : ''}</strong>
-          </div>
+        <Card variant="elevated" padding="none">
+          {/* Table Header */}
+          <Flex alignItems="center" justifyContent="space-between" gap="var(--spacing-md)" style={{ padding: 'var(--spacing-lg)', borderBottom: '1px solid var(--color-border)' }}>
+            <Text variant="label-md" style={{ color: 'var(--color-muted)' }}>
+              {filtered.length} livraison{filtered.length > 1 ? 's' : ''}
+            </Text>
+          </Flex>
+
           <Table
             columns={columns}
             data={filtered}
@@ -94,6 +193,8 @@ export function DeliveriesView({ deliveries, selectedStatus, loading, error, ini
               if (d.status === 'CANCELLED' || d.status === 'FAILED') return 'bg-[var(--color-error-bg)]/30';
               return '';
             }}
+            striped
+            hoverable
           />
         </Card>
       )}

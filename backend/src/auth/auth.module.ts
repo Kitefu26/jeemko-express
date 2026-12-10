@@ -13,6 +13,7 @@ import { OtpChallenge } from './entities/otp-challenge.entity.js';
 import { otpDeliveryProviderFactory } from './otp-delivery.factory.js';
 import { OTP_DELIVERY_PROVIDER } from './otp-delivery.provider.js';
 import { OtpAuthService } from './otp-auth.service.js';
+import { PasswordUtil } from './password.util.js';
 
 @Module({
   imports: [
@@ -33,6 +34,7 @@ import { OtpAuthService } from './otp-auth.service.js';
     AuthService,
     JwtStrategy,
     OtpAuthService,
+    PasswordUtil,
     {
       provide: OTP_DELIVERY_PROVIDER,
       inject: [ConfigService],

@@ -1,5 +1,5 @@
 @import "tailwindcss";
-@import "./tokens.css";
+@import "../tokens.css";
 
 /* Legacy aliases for backward compatibility during migration */
 :root {
@@ -104,7 +104,21 @@ h1, h2, h3, .brand-logo strong { font-family: var(--typography-font-family-displ
 .login-visual li { display: flex; align-items: center; gap: 8px; }
 .login-panel { display: grid; padding: 48px; place-items: center; background: var(--background); }
 .login-panel__mobile-brand { display: none; }
-.login-form { width: min(100%, 460px); padding: clamp(32px, 5vw, 58px); border: 1px solid var(--border); border-radius: var(--radius-lg); background: var(--surface); box-shadow: var(--shadow); }
+.login-form-card { width: min(100%, 460px); }
+.login-form-wrapper { width: 100%; }
+.login-form-header { text-align: center; display: flex; flex-direction: column; gap: var(--spacing-xs); }
+.login-form-eyebrow { color: var(--color-primary-soft); }
+.login-form-description { color: var(--color-muted); }
+.login-form-note { text-align: center; }
+.login-form-error { color: var(--color-error); }
+.avatar-overlap { margin-left: -8px; }
+.avatar-muted { background-color: var(--color-muted); }
+
+.login-visual__inner { margin-top: auto; gap: var(--spacing-xl); max-width: 580px; }
+.login-visual__title { line-height: 0.98; letter-spacing: -0.055em; margin-top: var(--spacing-xs); }
+.login-visual__description { color: rgba(255,255,255,.75); max-width: 520px; line-height: 1.7; }
+.login-visual__feature-icon { width: 40px; height: 40px; display: grid; place-items: center; background: rgba(255,255,255,.08); border-radius: var(--radius-md); color: rgba(255,255,255,.9); }
+.login-visual__feature-text { color: white; font-weight: 600; }
 .login-form h1 { margin: 10px 0 12px; font-size: clamp(2rem, 3vw, 2.7rem); letter-spacing: -.045em; }
 .login-form > div > p { margin-bottom: 34px; color: var(--muted); line-height: 1.55; }
 .field { display: grid; margin-top: 20px; gap: 8px; }
@@ -202,6 +216,54 @@ h1, h2, h3, .brand-logo strong { font-family: var(--typography-font-family-displ
 .data-state--error { color: var(--error); border-color: #edcccc; background: #fff8f8; }
 .loader { width: 25px; height: 25px; border: 3px solid #e5d5c5; border-top-color: var(--primary); border-radius: 50%; animation: spin .7s linear infinite; }
 @keyframes spin { to { transform: rotate(360deg); } }
+
+@keyframes shimmer {
+  0% { background-position: -200% 0; }
+  100% { background-position: 200% 0; }
+}
+
+@keyframes fade-in {
+  from { opacity: 0; }
+  to { opacity: 1; }
+}
+
+@keyframes fade-out {
+  from { opacity: 1; }
+  to { opacity: 0; }
+}
+
+@keyframes slide-up {
+  from { opacity: 0; transform: translateY(10px); }
+  to { opacity: 1; transform: translateY(0); }
+}
+
+@keyframes slide-down {
+  from { opacity: 1; transform: translateY(0); }
+  to { opacity: 0; transform: translateY(10px); }
+}
+
+@keyframes scale-in {
+  from { opacity: 0; transform: scale(0.95); }
+  to { opacity: 1; transform: scale(1); }
+}
+
+.animate-fade-in { animation: fade-in var(--motion-duration-normal) var(--motion-easing-decelerate); }
+.animate-fade-out { animation: fade-out var(--motion-duration-fast) var(--motion-easing-accelerate); }
+.animate-slide-up { animation: slide-up var(--motion-duration-slow) var(--motion-easing-decelerate); }
+.animate-slide-down { animation: slide-down var(--motion-duration-fast) var(--motion-easing-accelerate); }
+.animate-scale-in { animation: scale-in var(--motion-duration-normal) var(--motion-easing-spring); }
+
+.skeleton {
+  background: linear-gradient(
+    90deg,
+    var(--color-border) / var(--opacity-skeleton) 25%,
+    var(--color-primary-soft) / var(--opacity-skeleton-highlight) 50%,
+    var(--color-border) / var(--opacity-skeleton) 75%
+  );
+  background-size: 200% 100%;
+  animation: shimmer var(--component-skeleton-animation-duration) infinite;
+  border-radius: var(--component-skeleton-border-radius);
+}
 .delivery-table-card { margin-top: 20px; overflow: hidden; }
 .table-summary { display: flex; min-height: 60px; padding: 0 20px; align-items: center; justify-content: space-between; gap: 16px; border-bottom: 1px solid var(--border); }
 .table-summary strong { font-size: .86rem; }

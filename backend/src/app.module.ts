@@ -19,6 +19,7 @@ import { validateEnvironment } from './config/environment.js';
   imports: [
     ConfigModule.forRoot({
       isGlobal: true,
+      envFilePath: ['.env.local', '.env'],
       validate: validateEnvironment,
     }),
 
@@ -32,7 +33,7 @@ import { validateEnvironment } from './config/environment.js';
         port: configService.getOrThrow<number>('DB_PORT'),
 
         username: configService.getOrThrow<string>('DB_USERNAME'),
-        password: configService.getOrThrow<string>('DB_PASSWORD'),
+        password: configService.get<string>('DB_PASSWORD') || undefined,
         database: configService.getOrThrow<string>('DB_NAME'),
 
         ssl: configService.getOrThrow<boolean>('DB_SSL')

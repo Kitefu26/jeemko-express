@@ -20,7 +20,8 @@ export function validateEnvironment(input: Environment): Environment {
   environment.DB_HOST = optionalString(input, 'DB_HOST') ?? 'localhost';
   environment.DB_PORT = integer(input, 'DB_PORT', 5432, 1, 65_535);
   environment.DB_USERNAME = optionalString(input, 'DB_USERNAME') ?? 'postgres';
-  environment.DB_PASSWORD = optionalString(input, 'DB_PASSWORD') ?? '';
+  const dbPassword = optionalString(input, 'DB_PASSWORD');
+  environment.DB_PASSWORD = dbPassword === '' ? undefined : dbPassword;
   environment.DB_NAME = optionalString(input, 'DB_NAME') ?? 'jeemko_express';
   environment.DB_SSL = boolean(input, 'DB_SSL', false);
   environment.DB_SSL_CA = optionalString(input, 'DB_SSL_CA');

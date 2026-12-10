@@ -1,3 +1,5 @@
+export type DriverAvailability = 'AVAILABLE' | 'BUSY' | 'OFFLINE';
+
 export interface AvailableDriver {
   driverId: string;
   userId: string;
@@ -6,14 +8,15 @@ export interface AvailableDriver {
   phone: string;
   vehicleType: string | null;
   vehicleRegistration: string | null;
-  availability: "AVAILABLE";
+  avatarUrl?: string | null;
+  availability: DriverAvailability;
 }
 
 function nullableString(value: unknown, field: string): string | null {
-  if (value !== null && typeof value !== "string") {
+  if (value !== null && value !== undefined && typeof value !== "string") {
     throw new TypeError(`Invalid available driver ${field}`);
   }
-  return value;
+  return (value as string) ?? null;
 }
 
 export function parseAvailableDriver(value: unknown): AvailableDriver {
@@ -21,13 +24,14 @@ export function parseAvailableDriver(value: unknown): AvailableDriver {
     throw new TypeError("Invalid available driver response");
   }
   const candidate = value as Record<string, unknown>;
+  const validAvailabilities: DriverAvailability[] = ['AVAILABLE', 'BUSY', 'OFFLINE'];
   if (
     typeof candidate.driverId !== "string" ||
     typeof candidate.userId !== "string" ||
     typeof candidate.firstName !== "string" ||
     typeof candidate.lastName !== "string" ||
     typeof candidate.phone !== "string" ||
-    candidate.availability !== "AVAILABLE"
+    !validAvailabilities.includes(candidate.availability as DriverAvailability)
   ) {
     throw new TypeError("Invalid available driver response");
   }
@@ -42,7 +46,8 @@ export function parseAvailableDriver(value: unknown): AvailableDriver {
       candidate.vehicleRegistration,
       "vehicleRegistration",
     ),
-    availability: "AVAILABLE",
+    avatarUrl: nullableString(candidate.avatarUrl, "avatarUrl"),
+    availability: candidate.availability as DriverAvailability,
   };
 }
 

@@ -1,198 +1,323 @@
 'use client';
 
-import {
-  Fragment,
-  ReactNode,
-  useEffect,
-  useRef,
-  useCallback,
-} from 'react';
+import { ReactNode, forwardRef, useEffect, useRef, useCallback, useState, Fragment } from 'react';
 import { createPortal } from 'react-dom';
-import { X } from 'lucide-react';
 
 export interface DialogProps {
   open: boolean;
-  onOpenChange: (open: boolean) => void;
+  onClose: () => void;
   title?: string;
   description?: string;
   children: ReactNode;
-  size?: 'sm' | 'md' | 'lg' | 'full';
+  size?: 'sm' | 'md' | 'lg' | 'xl' | 'full';
+  showCloseButton?: boolean;
   closeOnOverlayClick?: boolean;
   closeOnEscape?: boolean;
+  footer?: ReactNode;
+  className?: string;
+  style?: React.CSSProperties;
 }
 
-const sizeStyles = {
-  sm: 'max-w-[400px]',
-  md: 'max-w-[540px]',
-  lg: 'max-w-[720px]',
-  full: 'max-w-[90vw]',
+export interface DialogHeaderProps {
+  children: ReactNode;
+  className?: string;
+  style?: React.CSSProperties;
+}
+
+export interface DialogContentProps {
+  children: ReactNode;
+  className?: string;
+  style?: React.CSSProperties;
+}
+
+export interface DialogFooterProps {
+  children: ReactNode;
+  className?: string;
+  style?: React.CSSProperties;
+}
+
+const sizeStyles: Record<string, string> = {
+  sm: 'max-width: var(--component-dialog-max-width-sm);',
+  md: 'max-width: var(--component-dialog-max-width-md);',
+  lg: 'max-width: var(--component-dialog-max-width-lg);',
+  xl: 'max-width: var(--component-dialog-max-width-xl);',
+  full: 'max-width: calc(100% - var(--spacing-xl) * 2);',
 };
 
-export function Dialog({
-  open,
-  onOpenChange,
-  title,
-  description,
-  children,
-  size = 'md',
-  closeOnOverlayClick = true,
-  closeOnEscape = true,
-}: DialogProps) {
-  const titleId = title ? 'dialog-title' : undefined;
-  const descriptionId = description ? 'dialog-description' : undefined;
-  const overlayRef = useRef<HTMLDivElement>(null);
-  const contentRef = useRef<HTMLDivElement>(null);
-  const previousActiveElement = useRef<HTMLElement | null>(null);
-
-  const handleClose = useCallback(() => onOpenChange(false), [onOpenChange]);
-
-  const handleKeyDown = useCallback(
-    (e: KeyboardEvent) => {
-      if (e.key === 'Escape' && closeOnEscape) {
-        handleClose();
-      }
-      // Trap focus
-      if (e.key === 'Tab' && contentRef.current) {
-        const focusableElements = contentRef.current.querySelectorAll<
-          HTMLElement
-        >(
-          'button, [href], input, select, textarea, [tabindex]:not([tabindex="-1"])',
-        );
-        const firstElement = focusableElements[0];
-        const lastElement = focusableElements[focusableElements.length - 1];
-
-        if (e.shiftKey && document.activeElement === firstElement) {
-          e.preventDefault();
-          lastElement?.focus();
-        } else if (!e.shiftKey && document.activeElement === lastElement) {
-          e.preventDefault();
-          firstElement?.focus();
-        }
-      }
+export const Dialog = forwardRef<HTMLDivElement, DialogProps>(
+  (
+    {
+      open,
+      onClose,
+      title,
+      description,
+      children,
+      size = 'md',
+      showCloseButton = true,
+      closeOnOverlayClick = true,
+      closeOnEscape = true,
+      footer,
+      className = '',
+      style = {},
     },
-    [closeOnEscape, handleClose],
-  );
+    ref,
+  ) => {
+    const dialogRef = useRef<HTMLDivElement>(null);
+    const previousActiveElement = useRef<HTMLElement | null>(null);
+    const [isExiting, setIsExiting] = useState(false);
 
-  useEffect(() => {
-    if (open) {
-      previousActiveElement.current = document.activeElement as HTMLElement;
-      document.body.style.overflow = 'hidden';
-      document.addEventListener('keydown', handleKeyDown);
-      // Focus first focusable element
+    const handleClose = useCallback(() => {
+      setIsExiting(true);
       setTimeout(() => {
-        const focusable = contentRef.current?.querySelector<HTMLElement>(
-          'button, [href], input, select, textarea, [tabindex]:not([tabindex="-1"])',
-        );
-        focusable?.focus();
-      }, 0);
-    } else {
-      document.body.style.overflow = '';
-      previousActiveElement.current?.focus();
-    }
-    return () => {
-      document.body.style.overflow = '';
-      document.removeEventListener('keydown', handleKeyDown);
-    };
-  }, [open, handleKeyDown]);
+        onClose();
+        setIsExiting(false);
+      }, 200);
+    }, [onClose]);
 
-  if (!open) return null;
+    useEffect(() => {
+      if (open) {
+        previousActiveElement.current = document.activeElement as HTMLElement;
+        document.body.style.overflow = 'hidden';
+        dialogRef.current?.focus();
+      } else {
+        document.body.style.overflow = '';
+        previousActiveElement.current?.focus();
+      }
+      return () => {
+        document.body.style.overflow = '';
+      };
+    }, [open]);
 
-  const dialogContent = (
-    <div
-      ref={overlayRef}
-      className="fixed inset-0 z-[var(--z-index-modal)] flex items-center justify-center p-4 bg-[rgba(37,25,20,0.42)] backdrop-blur-sm animate-fade-in"
-      onClick={closeOnOverlayClick ? handleClose : undefined}
-      role="dialog"
-      aria-modal="true"
-      aria-labelledby={titleId}
-      aria-describedby={descriptionId}
-    >
-      <div
-        ref={contentRef}
-        className={`
-          w-full ${sizeStyles[size]}
-          bg-[var(--color-background)]
-          rounded-[var(--radius-lg)]
-          shadow-[var(--shadow-xl)]
-          max-h-[90vh] overflow-hidden
-          animate-slide-up
-        `}
-        onClick={(e) => e.stopPropagation()}
-      >
-        {(title || description) && (
-          <header className="flex items-start justify-between gap-4 p-6 border-b border-[var(--color-border)]">
-            <div>
-              {title && (
-                <h2
-                  id={titleId}
-                  className="text-xl font-bold text-[var(--color-text)]"
+    useEffect(() => {
+      if (!open) return;
+
+      const handleKeyDown = (e: KeyboardEvent) => {
+        if (closeOnEscape && e.key === 'Escape') {
+          handleClose();
+        }
+        if (e.key === 'Tab') {
+          const focusableElements = dialogRef.current?.querySelectorAll(
+            'button, [href], input, select, textarea, [tabindex]:not([tabindex="-1"])'
+          );
+          if (!focusableElements || focusableElements.length === 0) return;
+
+          const firstElement = focusableElements[0] as HTMLElement;
+          const lastElement = focusableElements[focusableElements.length - 1] as HTMLElement;
+
+          if (e.shiftKey && document.activeElement === firstElement) {
+            e.preventDefault();
+            lastElement.focus();
+          } else if (!e.shiftKey && document.activeElement === lastElement) {
+            e.preventDefault();
+            firstElement.focus();
+          }
+        }
+      };
+
+      document.addEventListener('keydown', handleKeyDown);
+      return () => document.removeEventListener('keydown', handleKeyDown);
+    }, [open, closeOnEscape, handleClose]);
+
+    if (!open && !isExiting) return null;
+
+    const portalContent = (
+      <Fragment>
+        <div
+          className="dialog-backdrop"
+          style={{
+            position: 'fixed',
+            inset: 0,
+            background: 'var(--color-text) / var(--opacity-backdrop)',
+            backdropFilter: 'blur(var(--component-dialog-backdrop-blur))',
+            zIndex: 'calc(var(--z-index-modal) - 1)',
+            animation: isExiting
+              ? 'fade-out var(--motion-duration-fast) var(--motion-easing-accelerate) forwards'
+              : 'fade-in var(--motion-duration-normal) var(--motion-easing-decelerate)',
+          }}
+          onClick={closeOnOverlayClick ? handleClose : undefined}
+          aria-hidden="true"
+        />
+        <div
+          ref={ref}
+          role="dialog"
+          aria-modal="true"
+          aria-labelledby={title ? 'dialog-title' : undefined}
+          aria-describedby={description ? 'dialog-description' : undefined}
+          style={{
+            position: 'fixed',
+            top: '50%',
+            left: '50%',
+            transform: 'translate(-50%, -50%)',
+            width: 'calc(100% - var(--spacing-xl) * 2)',
+            maxHeight: 'calc(100% - var(--spacing-xl) * 2)',
+            [sizeStyles[size]]: true,
+            background: 'var(--color-background)',
+            borderRadius: 'var(--component-dialog-radius)',
+            boxShadow: 'var(--component-dialog-shadow)',
+            zIndex: 'var(--z-index-modal)',
+            display: 'flex',
+            flexDirection: 'column',
+            overflow: 'hidden',
+            animation: isExiting
+              ? 'slide-down var(--motion-duration-fast) var(--motion-easing-accelerate) forwards'
+              : 'slide-up var(--motion-duration-slow) var(--motion-easing-decelerate)',
+            ...style,
+          }}
+          className={className}
+        >
+          {(title || showCloseButton) && (
+            <div
+              style={{
+                display: 'flex',
+                alignItems: 'flex-start',
+                justifyContent: 'space-between',
+                gap: 'var(--spacing-lg)',
+                padding: 'var(--component-dialog-header-padding)',
+                borderBottom: '1px solid var(--color-border)',
+              }}
+            >
+              <div style={{ flex: 1, minWidth: 0 }}>
+                {title && (
+                  <h2
+                    id="dialog-title"
+                    style={{
+                      margin: 0,
+                      fontSize: 'var(--typography-font-size-xl)',
+                      fontWeight: 'var(--typography-font-weight-semibold)',
+                      color: 'var(--color-text)',
+                      lineHeight: 'var(--typography-line-height-snug)',
+                    }}
+                  >
+                    {title}
+                  </h2>
+                )}
+                {description && (
+                  <p
+                    id="dialog-description"
+                    style={{
+                      margin: 'var(--spacing-xs) 0 0',
+                      fontSize: 'var(--typography-font-size-sm)',
+                      color: 'var(--color-muted)',
+                      lineHeight: 'var(--typography-line-height-normal)',
+                    }}
+                  >
+                    {description}
+                  </p>
+                )}
+              </div>
+              {showCloseButton && (
+                <button
+                  type="button"
+                  onClick={handleClose}
+                  style={{
+                    display: 'grid',
+                    width: '40px',
+                    height: '40px',
+                    placeItems: 'center',
+                    flexShrink: 0,
+                    border: '1px solid var(--color-border)',
+                    borderRadius: 'var(--radius-md)',
+                    color: 'var(--color-muted)',
+                    background: 'var(--color-surface)',
+                    cursor: 'pointer',
+                    transition: 'all var(--motion-duration-fast) var(--motion-easing-standard)',
+                  }}
+                  onMouseEnter={(e) => {
+                    e.currentTarget.style.color = 'var(--color-primary)';
+                    e.currentTarget.style.borderColor = 'var(--color-primary-soft)';
+                    e.currentTarget.style.background = 'var(--color-background)';
+                  }}
+                  onMouseLeave={(e) => {
+                    e.currentTarget.style.color = 'var(--color-muted)';
+                    e.currentTarget.style.borderColor = 'var(--color-border)';
+                    e.currentTarget.style.background = 'var(--color-surface)';
+                  }}
+                  aria-label="Fermer"
                 >
-                  {title}
-                </h2>
-              )}
-              {description && (
-                <p
-                  id={descriptionId}
-                  className="mt-1 text-sm text-[var(--color-muted)]"
-                >
-                  {description}
-                </p>
+                  <svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round" aria-hidden="true">
+                    <line x1="18" y1="6" x2="6" y2="18" />
+                    <line x1="6" y1="6" x2="18" y2="18" />
+                  </svg>
+                </button>
               )}
             </div>
-            <button
-              type="button"
-              onClick={handleClose}
-              className="p-2 rounded-[var(--radius-sm)] text-[var(--color-muted)] hover:text-[var(--color-text)] hover:bg-[var(--color-border)] transition-colors flex-shrink-0"
-              aria-label="Fermer"
+          )}
+          <div
+            style={{
+              flex: 1,
+              overflow: 'auto',
+              padding: 'var(--component-dialog-content-padding)',
+            }}
+          >
+            {children}
+          </div>
+          {footer && (
+            <div
+              style={{
+                display: 'flex',
+                alignItems: 'center',
+                justifyContent: 'flex-end',
+                gap: 'var(--component-dialog-footer-gap)',
+                padding: 'var(--component-dialog-footer-padding)',
+                borderTop: '1px solid var(--color-border)',
+              }}
             >
-              <X className="w-5 h-5" />
-            </button>
-          </header>
-        )}
-        <div className="p-6 max-h-[calc(90vh-140px)] overflow-y-auto">
-          {children}
+              {footer}
+            </div>
+          )}
         </div>
-      </div>
-    </div>
-  );
+      </Fragment>
+    );
 
-  if (typeof window === 'undefined') return null;
+    if (typeof window === 'undefined') return null;
 
-  return createPortal(dialogContent, document.body);
-}
+    return createPortal(portalContent, document.body);
+  },
+);
 
-export function DialogTrigger({
-  children,
-  dialog,
-}: {
-  children: ReactNode;
-  dialog: ReactNode;
-}) {
-  return <>{children}{dialog}</>;
-}
+Dialog.displayName = 'Dialog';
 
-export function DialogContent({ children }: { children: ReactNode }) {
-  return <>{children}</>;
-}
+export const DialogHeader = ({ children, className = '', style = {} }: DialogHeaderProps) => (
+  <div
+    className={className}
+    style={{
+      display: 'flex',
+      alignItems: 'flex-start',
+      justifyContent: 'space-between',
+      gap: 'var(--spacing-lg)',
+      marginBottom: 'var(--spacing-md)',
+      ...style,
+    }}
+  >
+    {children}
+  </div>
+);
 
-export function DialogHeader({ children }: { children: ReactNode }) {
-  return <div className="mb-4">{children}</div>;
-}
+export const DialogContent = ({ children, className = '', style = {} }: DialogContentProps) => (
+  <div className={className} style={{ ...style }}>{children}</div>
+);
 
-export function DialogTitle({ children }: { children: ReactNode }) {
-  return <h3 className="text-lg font-semibold text-[var(--color-text)]">{children}</h3>;
-}
+export const DialogFooter = ({ children, className = '', style = {} }: DialogFooterProps) => (
+  <div
+    className={className}
+    style={{
+      display: 'flex',
+      alignItems: 'center',
+      justifyContent: 'flex-end',
+      gap: 'var(--component-dialog-footer-gap)',
+      marginTop: 'var(--spacing-lg)',
+      paddingTop: 'var(--spacing-lg)',
+      borderTop: '1px solid var(--color-border)',
+      ...style,
+    }}
+  >
+    {children}
+  </div>
+);
 
-export function DialogDescription({ children }: { children: ReactNode }) {
-  return <p className="mt-1 text-sm text-[var(--color-muted)]">{children}</p>;
-}
-
-export function DialogFooter({ children }: { children: ReactNode }) {
-  return (
-    <div className="mt-6 flex items-center justify-end gap-3">{children}</div>
-  );
-}
-
-export function DialogClose({ children }: { children: ReactNode }) {
-  return <>{children}</>;
-}
+export const DialogTrigger = ({ children, dialog }: { children: ReactNode; dialog: ReactNode }) => (
+  <>
+    {children}
+    {dialog}
+  </>
+);

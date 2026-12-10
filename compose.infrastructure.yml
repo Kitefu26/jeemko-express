@@ -6,7 +6,7 @@ services:
     environment:
       POSTGRES_DB: jeemko_express
       POSTGRES_USER: postgres
-      POSTGRES_PASSWORD: jeemko_local_only
+      POSTGRES_PASSWORD: dabo
     ports:
       - "5432:5432"
     volumes:
