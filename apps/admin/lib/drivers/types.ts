@@ -1,5 +1,3 @@
-export type DriverAvailability = 'AVAILABLE' | 'BUSY' | 'OFFLINE';
-
 export interface AvailableDriver {
   driverId: string;
   userId: string;
@@ -8,15 +6,29 @@ export interface AvailableDriver {
   phone: string;
   vehicleType: string | null;
   vehicleRegistration: string | null;
-  avatarUrl?: string | null;
-  availability: DriverAvailability;
+  /** Avatar URL du livreur. Peut être null si non fourni ou invalide. */
+  avatarUrl: string | null;
+  availability: "AVAILABLE";
+}
+
+function parseAvatarUrl(value: unknown): string | null {
+  if (typeof value !== "string") return null;
+  const url = value.trim();
+  try {
+    const { protocol } = new URL(url);
+    return protocol === "https:" || protocol === "http:" ? url : null;
+  } catch {
+    return null;
+  }
 }
 
 function nullableString(value: unknown, field: string): string | null {
-  if (value !== null && value !== undefined && typeof value !== "string") {
+  if (value === undefined || value === null) return null;
+  if (typeof value !== "string") {
     throw new TypeError(`Invalid available driver ${field}`);
   }
-  return (value as string) ?? null;
+  if (value.trim() === "") return null;
+  return value;
 }
 
 export function parseAvailableDriver(value: unknown): AvailableDriver {
@@ -24,14 +36,13 @@ export function parseAvailableDriver(value: unknown): AvailableDriver {
     throw new TypeError("Invalid available driver response");
   }
   const candidate = value as Record<string, unknown>;
-  const validAvailabilities: DriverAvailability[] = ['AVAILABLE', 'BUSY', 'OFFLINE'];
   if (
     typeof candidate.driverId !== "string" ||
     typeof candidate.userId !== "string" ||
     typeof candidate.firstName !== "string" ||
     typeof candidate.lastName !== "string" ||
     typeof candidate.phone !== "string" ||
-    !validAvailabilities.includes(candidate.availability as DriverAvailability)
+    candidate.availability !== "AVAILABLE"
   ) {
     throw new TypeError("Invalid available driver response");
   }
@@ -46,8 +57,8 @@ export function parseAvailableDriver(value: unknown): AvailableDriver {
       candidate.vehicleRegistration,
       "vehicleRegistration",
     ),
-    avatarUrl: nullableString(candidate.avatarUrl, "avatarUrl"),
-    availability: candidate.availability as DriverAvailability,
+    avatarUrl: parseAvatarUrl(candidate.avatarUrl),
+    availability: candidate.availability,
   };
 }
 

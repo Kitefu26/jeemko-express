@@ -59,6 +59,14 @@ export class UsersService {
     });
   }
 
+  async replacePasswordHash(
+    id: string,
+    previousHash: string,
+    passwordHash: string,
+  ): Promise<void> {
+    await this.usersRepository.update({ id, passwordHash: previousHash }, { passwordHash });
+  }
+
   async markPhoneVerified(user: User, verifiedAt: Date): Promise<User> {
     if (!user.phoneVerifiedAt) user.phoneVerifiedAt = verifiedAt;
     return this.usersRepository.save(user);

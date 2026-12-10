@@ -15,7 +15,18 @@ describe("admin drivers clients", () => {
     vi.stubGlobal("fetch", fetcher);
     await expect(new AdminApiClient().getAvailableDrivers()).resolves.toEqual([driverFixture()]);
     expect(fetcher).toHaveBeenCalledWith("/api/admin/drivers/available", expect.objectContaining({ credentials: "same-origin" }));
-    expect(() => parseAvailableDrivers([{ ...driverFixture(), availability: "BUSY" }])).toThrow();
+    for (const availability of ["BUSY", "OFFLINE"]) {
+      expect(() => parseAvailableDrivers([{ ...driverFixture(), availability }])).toThrow();
+    }
+  });
+
+  it("normalizes optional avatars and accepts HTTP image URLs", () => {
+    const driver = driverFixture();
+    const url = "https://example.invalid/driver.png";
+    const values = [undefined, null, ` ${url} `, 42, "file:///driver.png"];
+
+    expect(parseAvailableDrivers(values.map((avatarUrl) => ({ ...driver, avatarUrl })))
+      .map(({ avatarUrl }) => avatarUrl)).toEqual([null, null, url, null, null]);
   });
 
   it("sends the exact assignment body through the BFF", async () => {

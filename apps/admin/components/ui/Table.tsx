@@ -54,29 +54,14 @@ export function Table<T>({
   style = {},
 }: TableProps<T>) {
   const [sortConfig, setSortConfig] = useState<{ key: string; direction: 'asc' | 'desc' } | null>(null);
-  const [isAllSelected, setIsAllSelected] = useState(false);
 
-  useMemo(() => {
-    const allKeys = new Set(data.map(keyAccessor));
-    setIsAllSelected(selectable && data.length > 0 && data.every(row => selectedKeys.has(keyAccessor(row))));
-  }, [data, keyAccessor, selectable, selectedKeys]);
+  // Compute isAllSelected outside of useMemo to avoid re-render loops:
+  // selectedKeys is already a Set, keyAccessor is stable, data.length is stable
+  const allRowsSelected = selectable && data.length > 0 && data.every(row => selectedKeys.has(keyAccessor(row)));
+  const isAllSelected = selectable ? allRowsSelected : undefined;
 
-  const handleSort = (key: string) => {
-    const column = columns.find(c => c.key === key);
-    if (!column?.sortable) return;
-    setSortConfig(prev => ({
-      key,
-      direction: prev?.key === key && prev.direction === 'asc' ? 'desc' : 'asc',
-    }));
-  };
-
-  const handleSelectAll = () => {
-    if (isAllSelected) {
-      onSelectionChange?.(new Set());
-    } else {
-      onSelectionChange?.(new Set(data.map(keyAccessor)));
-    }
-  };
+  // useMemo removed for isAllSelected — it's now computed directly above,
+  // avoiding the re-render loop caused by state updates during rendering.
 
   const handleRowSelect = (rowKey: string) => {
     const newSelected = new Set(selectedKeys);
@@ -86,6 +71,27 @@ export function Table<T>({
       newSelected.add(rowKey);
     }
     onSelectionChange?.(newSelected);
+  };
+
+  const handleSelectAll = () => {
+    if (!selectable) return;
+    if (allRowsSelected) {
+      // Deselect all
+      onSelectionChange?.(new Set());
+    } else {
+      // Select all
+      onSelectionChange?.(new Set(data.map(row => keyAccessor(row))));
+    }
+  };
+
+  const handleSort = (key: string) => {
+    if (!sortConfig || sortConfig.key !== key) {
+      setSortConfig({ key, direction: 'asc' });
+    } else if (sortConfig.direction === 'asc') {
+      setSortConfig({ key, direction: 'desc' });
+    } else {
+      setSortConfig({ key, direction: 'asc' });
+    }
   };
 
   const sortedData = useMemo(() => {
@@ -138,16 +144,19 @@ export function Table<T>({
               </tr>
             </thead>
             <tbody>
-              {Array.from({ length: 5 }).map((_, i) => (
-                <tr key={i} style={{ borderBottom: '1px solid var(--color-border)', animation: 'shimmer 1500ms infinite', animationDelay: `${i * 100}ms` }}>
-                  {selectable && <td style={{ padding: 'var(--component-table-cell-padding-y) var(--component-table-cell-padding-x)' }} />}
-                  {columns.map(() => (
-                    <td key={Math.random()} style={{ padding: 'var(--component-table-cell-padding-y) var(--component-table-cell-padding-x)', height: 'var(--component-table-row-height)' }}>
-                      <div style={{ height: '12px', width: '80%', borderRadius: 'var(--radius-sm)', background: 'var(--color-border) / var(--opacity-skeleton)', animation: 'shimmer 1500ms infinite' }} />
-                    </td>
-                  ))}
-                </tr>
-              ))}
+              {Array.from({ length: 5 }).map((_, i) => {
+                  const skeletonKey = `skeleton-row-${i}`;
+                  return (
+                    <tr key={skeletonKey} style={{ borderBottom: '1px solid var(--color-border)', animation: 'shimmer 1500ms infinite', animationDelay: `${i * 100}ms` }}>
+                      {selectable && <td style={{ padding: 'var(--component-table-cell-padding-y) var(--component-table-cell-padding-x)' }} />}
+                      {columns.map((column) => (
+                        <td key={column.key} style={{ padding: 'var(--component-table-cell-padding-y) var(--component-table-cell-padding-x)', height: 'var(--component-table-row-height)' }}>
+                          <div style={{ height: '12px', width: '80%', borderRadius: 'var(--radius-sm)', background: 'var(--color-border) / var(--opacity-skeleton)', animation: 'shimmer 1500ms infinite' }} />
+                        </td>
+                      ))}
+                    </tr>
+                  );
+                })}
             </tbody>
           </table>
         </div>

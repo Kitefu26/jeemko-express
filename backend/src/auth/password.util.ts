@@ -1,48 +1,36 @@
+import { createHash, timingSafeEqual } from 'node:crypto';
 import { Injectable } from '@nestjs/common';
 import { ConfigService } from '@nestjs/config';
-
-/**
- * Password hashing utility that uses argon2 in production
- * and a fast mock in development to avoid native dependencies
- */
+import { hash as hashArgon2, verify as verifyArgon2 } from 'argon2';
 
 @Injectable()
 export class PasswordUtil {
-  private readonly isDev: boolean;
+  private readonly isDevelopment: boolean;
 
-  constructor(private readonly configService: ConfigService) {
-    this.isDev = configService.get('NODE_ENV') === 'development';
+  constructor(configService: ConfigService) {
+    this.isDevelopment = configService.get('NODE_ENV') === 'development';
   }
 
-  async hash(password: string): Promise<string> {
-    if (this.isDev) {
-      // Dev mode: simple deterministic hash (NOT for production!)
-      // Uses a simple algorithm that's fast and requires no native deps
-      const encoder = new TextEncoder();
-      const data = encoder.encode(password + 'dev-salt');
-      const hashBuffer = await crypto.subtle.digest('SHA-256', data);
-      const hashArray = Array.from(new Uint8Array(hashBuffer));
-      return 'dev$' + hashArray.map(b => b.toString(16).padStart(2, '0')).join('');
-    }
-
-    // Production: use argon2 (will be dynamically imported)
-    const argon2 = await import('argon2');
-    return argon2.hash(password);
+  hash(value: string): Promise<string> {
+    return hashArgon2(value);
   }
 
-  async verify(hash: string, password: string): Promise<boolean> {
-    if (this.isDev) {
-      // Dev mode: verify against our mock hash format
-      if (!hash.startsWith('dev$')) {
-        // Legacy or production hash - can't verify in dev without argon2
-        return false;
-      }
-      const expectedHash = await this.hash(password);
-      return hash === expectedHash;
+  isLegacyDevelopmentHash(hash: string): boolean {
+    return this.isDevelopment && /^dev\$[0-9a-f]{64}$/.test(hash);
+  }
+
+  async verify(hash: string, value: string): Promise<boolean> {
+    if (this.isLegacyDevelopmentHash(hash)) {
+      const expected = createHash('sha256').update(value + 'dev-salt').digest();
+      return timingSafeEqual(Buffer.from(hash.slice(4), 'hex'), expected);
     }
 
-    // Production: use argon2
-    const argon2 = await import('argon2');
-    return argon2.verify(hash, password);
+    if (!/^\$argon2(?:id|i|d)\$/.test(hash)) return false;
+
+    try {
+      return await verifyArgon2(hash, value);
+    } catch {
+      return false;
+    }
   }
 }

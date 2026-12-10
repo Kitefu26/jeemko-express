@@ -1,13 +1,13 @@
 'use client';
 
-import { ArrowRight, CheckCircle2, Clock3, PackageOpen, RefreshCw, Truck, TrendingUp, Users } from 'lucide-react';
+import { ArrowRight, CheckCircle2, Clock3, PackageOpen, RefreshCw, Truck } from 'lucide-react';
 import Link from 'next/link';
 import { useMemo } from 'react';
 
 import { calculateDeliveryCounts, deliveryStatusDistribution } from '@/lib/deliveries/dashboard';
 import { formatDeliveryDate } from '@/lib/deliveries/formatters';
 import { DELIVERY_STATUSES, DELIVERY_STATUS_META, type AdminDelivery } from '@/lib/deliveries/types';
-import { Button, Card, CardContent, CardHeader, CardTitle, Text, Flex, Box, Badge, IconButton, StatusBadge } from '@/components/ui';
+import { Button, Card, CardContent, CardHeader, CardTitle, Text, Flex, Box, StatusBadge } from '@/components/ui';
 
 interface DeliveryDashboardProps {
   deliveries: AdminDelivery[];
@@ -17,10 +17,10 @@ interface DeliveryDashboardProps {
 }
 
 const statCards = [
-  { key: 'total', label: 'Total livraisons', value: (d: ReturnType<typeof calculateDeliveryCounts>) => d.total, icon: PackageOpen, color: 'primary', trend: '+12%' },
-  { key: 'pending', label: 'En attente', value: (d: ReturnType<typeof calculateDeliveryCounts>) => d.pending, icon: Clock3, color: 'warning', trend: '+3' },
-  { key: 'inProgress', label: 'En cours', value: (d: ReturnType<typeof calculateDeliveryCounts>) => d.inProgress, icon: Truck, color: 'info', trend: '+8' },
-  { key: 'delivered', label: 'Livrées', value: (d: ReturnType<typeof calculateDeliveryCounts>) => d.delivered, icon: CheckCircle2, color: 'success', trend: '+18%' },
+  { key: 'total', label: 'Total livraisons', value: (d: ReturnType<typeof calculateDeliveryCounts>) => d.total, icon: PackageOpen, color: 'primary' },
+  { key: 'pending', label: 'En attente', value: (d: ReturnType<typeof calculateDeliveryCounts>) => d.pending, icon: Clock3, color: 'warning' },
+  { key: 'inProgress', label: 'En cours', value: (d: ReturnType<typeof calculateDeliveryCounts>) => d.inProgress, icon: Truck, color: 'info' },
+  { key: 'delivered', label: 'Livrées', value: (d: ReturnType<typeof calculateDeliveryCounts>) => d.delivered, icon: CheckCircle2, color: 'success' },
 ];
 
 const variantColorMap: Record<string, { bg: string; color: string; iconBg: string }> = {
@@ -31,6 +31,11 @@ const variantColorMap: Record<string, { bg: string; color: string; iconBg: strin
 };
 
 export function DeliveryDashboard({ deliveries, loading, error, onRetry }: DeliveryDashboardProps) {
+  const counts = calculateDeliveryCounts(deliveries);
+  const distribution = deliveryStatusDistribution(deliveries);
+  const maximum = Math.max(1, ...Object.values(distribution));
+  const recentDeliveries = useMemo(() => deliveries.slice(0, 5), [deliveries]);
+
   if (loading) return (
     <Flex direction="column" gap="var(--spacing-lg)">
       <Flex justifyContent="space-between" alignItems="flex-end" wrap gap="var(--spacing-md)">
@@ -69,11 +74,6 @@ export function DeliveryDashboard({ deliveries, loading, error, onRetry }: Deliv
     </Card>
   );
 
-  const counts = calculateDeliveryCounts(deliveries);
-  const distribution = deliveryStatusDistribution(deliveries);
-  const maximum = Math.max(1, ...Object.values(distribution));
-  const recentDeliveries = useMemo(() => deliveries.slice(0, 5), [deliveries]);
-
   return (
     <Flex direction="column" gap="var(--spacing-xl)">
       {/* Header */}
@@ -87,12 +87,13 @@ export function DeliveryDashboard({ deliveries, loading, error, onRetry }: Deliv
       </Flex>
 
       {/* Stats Grid */}
-      <Flex gap="var(--spacing-lg)" wrap style={{
+      <section aria-label="Statistiques livraisons" style={{
         display: 'grid',
+        gap: 'var(--spacing-lg)',
         gridTemplateColumns: 'repeat(auto-fit, minmax(240px, 1fr))',
         gridAutoRows: '116px',
       }}>
-        {statCards.map(({ key, label, value, icon: Icon, color, trend }) => {
+        {statCards.map(({ key, label, value, icon: Icon, color }) => {
           const colorMap = variantColorMap[color];
           const val = value(counts);
 
@@ -114,9 +115,6 @@ export function DeliveryDashboard({ deliveries, loading, error, onRetry }: Deliv
                 <Flex direction="column" gap="var(--spacing-xs)" style={{ minWidth: 0 }}>
                   <Text variant="label-sm" style={{ color: 'var(--color-muted)', whiteSpace: 'nowrap', overflow: 'hidden', textOverflow: 'ellipsis' }}>{label}</Text>
                   <Text variant="display-xl" style={{ fontWeight: '800', color: 'var(--color-text)', lineHeight: 1 }}>{typeof val === 'number' ? val.toLocaleString() : val}</Text>
-                  <Text variant="caption" style={{ color: color === 'warning' ? 'var(--color-warning)' : color === 'success' ? 'var(--color-success)' : color === 'info' ? 'var(--color-info)' : 'var(--color-primary)', display: 'flex', alignItems: 'center', gap: 'var(--spacing-xs)' }}>
-                    <TrendingUp size={12} /> {trend}
-                  </Text>
                 </Flex>
                 <Box style={{ width: '46px', height: '46px', display: 'grid', placeItems: 'center', flexShrink: 0, borderRadius: 'var(--radius-md)', background: colorMap.iconBg }}>
                   <Icon size={21} style={{ color: colorMap.color }} />
@@ -125,7 +123,7 @@ export function DeliveryDashboard({ deliveries, loading, error, onRetry }: Deliv
             </Card>
           );
         })}
-      </Flex>
+      </section>
 
       {deliveries.length === 0 ? (
         <Card variant="outlined" padding="xl">
@@ -136,7 +134,7 @@ export function DeliveryDashboard({ deliveries, loading, error, onRetry }: Deliv
             <Flex direction="column" gap="var(--spacing-xs)">
               <Text variant="heading-md">Aucune livraison</Text>
               <Text variant="body-md" style={{ color: 'var(--color-muted)', maxWidth: '400px' }}>
-                Les statistiques et l'activité apparaîtront dès la première livraison enregistrée.
+                Les statistiques et l’activité apparaîtront dès la première livraison enregistrée.
               </Text>
             </Flex>
           </Flex>

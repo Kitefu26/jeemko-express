@@ -106,15 +106,20 @@ export class AuthService {
     }
 
     // 2. Vérifier le mot de passe
-    const passwordValid = user.passwordHash
-      ? await this.passwordUtil.verify(user.passwordHash, dto.password)
-      : false;
-
-    if (!passwordValid) {
+    const passwordHash = user.passwordHash;
+    if (!passwordHash || !(await this.passwordUtil.verify(passwordHash, dto.password))) {
       throw new UnauthorizedException('Identifiants incorrects');
     }
 
     this.assertActive(user);
+
+    if (this.passwordUtil.isLegacyDevelopmentHash(passwordHash)) {
+      await this.usersService.replacePasswordHash(
+        user.id,
+        passwordHash,
+        await this.passwordUtil.hash(dto.password),
+      );
+    }
 
     return this.createSession(user);
   }

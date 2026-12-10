@@ -140,7 +140,8 @@ export function parseTrustProxy(value: string): false | number | string {
 }
 
 function validateProductionEnvironment(environment: Environment): void {
-  if (!String(environment.DB_PASSWORD)) {
+  const dbPassword = environment.DB_PASSWORD;
+  if (dbPassword === undefined || dbPassword === null || dbPassword === '' || (typeof dbPassword === 'string' && dbPassword.trim() === '')) {
     throw new Error('DB_PASSWORD est requis en production');
   }
   const secrets = SECRET_KEYS.map((key) => String(environment[key]));

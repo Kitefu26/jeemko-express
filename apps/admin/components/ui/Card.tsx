@@ -230,9 +230,22 @@ export const CardSkeleton = ({ variant = 'elevated', padding = 'md', lines = 3, 
     <div style={{ display: 'flex', flexDirection: 'column', gap: 'var(--spacing-md)' }}>
       <div style={{ height: '24px', width: '60%', borderRadius: 'var(--radius-sm)', background: 'var(--color-border) / var(--opacity-skeleton)', animation: 'shimmer 1500ms infinite' }} />
       <div style={{ height: '16px', width: '80%', borderRadius: 'var(--radius-sm)', background: 'var(--color-border) / var(--opacity-skeleton)', animation: 'shimmer 1500ms infinite' }} />
-      {Array.from({ length: lines - 2 }, (_, i) => (
-        <div key={i} style={{ height: '12px', width: `${70 + Math.random() * 20}%`, borderRadius: 'var(--radius-sm)', background: 'var(--color-border) / var(--opacity-skeleton)', animation: 'shimmer 1500ms infinite', animationDelay: `${i * 100}ms` }} />
-      ))}
+      {Array.from({ length: lines - 2 }, (_, i) => {
+          const width = 70 + (i * 7) % 20;
+          return (
+            <div
+              key={`skeleton-line-${i}`}
+              style={{
+                height: '12px',
+                width: `${width}%`,
+                borderRadius: 'var(--radius-sm)',
+                background: 'var(--color-border) / var(--opacity-skeleton)',
+                animation: 'shimmer 1500ms infinite',
+                animationDelay: `${i * 100}ms`,
+              }}
+            />
+          );
+        })}
     </div>
   </Card>
 );

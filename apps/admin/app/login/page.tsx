@@ -1,7 +1,6 @@
 'use client';
 
 import { Bike, ShieldCheck, CheckCircle2, Sparkles } from 'lucide-react';
-import { useState, useEffect } from 'react';
 
 import { LoginForm } from '@/components/auth/login-form';
 import { BrandLogo } from '@/components/brand-logo';
@@ -10,12 +9,6 @@ import { Card, Text, Flex, Box } from '@/components/ui';
 export const dynamic = 'force-dynamic';
 
 export default function LoginPage() {
-  const [isLoaded, setIsLoaded] = useState(false);
-
-  useEffect(() => {
-    requestAnimationFrame(() => setIsLoaded(true));
-  }, []);
-
   return (
     <main className="login-page">
       <section className="login-visual" aria-label="Jeem'ko Express Administration">
@@ -36,7 +29,7 @@ export default function LoginPage() {
             </Flex>
 
             <Text variant="body-lg" className="login-visual__description">
-              Un espace clair, sécurisé et intuitif pour superviser toutes les opérations Jeem'ko Express — livraisons, chauffeurs, zones et tarification.
+              Un espace clair, sécurisé et intuitif pour superviser toutes les opérations Jeem&apos;ko Express — livraisons, chauffeurs, zones et tarification.
             </Text>
 
             <Flex gap="var(--spacing-xl)" wrap>
@@ -72,7 +65,7 @@ export default function LoginPage() {
               <Text variant="overline" className="login-form-eyebrow">Espace sécurisé</Text>
               <Text variant="heading-2xl">Connexion Admin</Text>
               <Text variant="body-md" className="login-form-description">
-                Accédez aux opérations Jeem'ko Express avec votre compte administrateur.
+                Accédez aux opérations Jeem&apos;ko Express avec votre compte administrateur.
               </Text>
             </Flex>
 

@@ -95,8 +95,8 @@ services:
   # ──────────────────────────────────────────────
   admin:
     build:
-      context: ./apps/admin
-      dockerfile: Dockerfile
+      context: .
+      dockerfile: apps/admin/Dockerfile
       target: runtime
       args:
         NEXT_PUBLIC_API_BASE_URL: https://${DOMAIN_API}

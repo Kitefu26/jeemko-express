@@ -10,5 +10,6 @@ export default defineConfig({
     environment: "jsdom",
     setupFiles: ["./test/setup.ts"],
     restoreMocks: true,
+    exclude: ["**/node_modules/**", "**/tests/visual/**", "**/playwright.config.ts", "**/tests/**"],
   },
 });

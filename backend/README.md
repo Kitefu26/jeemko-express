@@ -32,6 +32,11 @@ La validation au démarrage refuse une configuration incomplète. En production 
 
 Les secrets doivent être injectés par la plateforme de déploiement, jamais committés. Voir `../docs/production.md` pour la checklist complète.
 
+Argon2id protège les nouveaux mots de passe et jetons de renouvellement dans tous
+les environnements. En développement, le premier login réussi d’un compte local
+au format `dev$` met à jour son hachage. Les anciens jetons `dev$` restent valides
+en développement jusqu’à leur rotation ou leur expiration.
+
 ## Santé, arrêt et logs
 
 `GET /health` est une sonde de liveness volontairement légère. Elle confirme que le processus HTTP répond, sans rendre l'API indisponible lors d'une panne Redis ou PostgreSQL. Ces dépendances doivent avoir leurs propres alertes.

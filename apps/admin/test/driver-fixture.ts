@@ -11,6 +11,7 @@ export function driverFixture(
     phone: "+221771234567",
     vehicleType: "MOTO",
     vehicleRegistration: "DK-1234-AA",
+    avatarUrl: null,
     availability: "AVAILABLE",
     ...overrides,
   };

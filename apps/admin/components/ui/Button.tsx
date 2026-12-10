@@ -242,7 +242,7 @@ export const ButtonGroup = ({ children, className = '', style = {}, vertical = f
       className={className}
       role="group"
     >
-      {childrenArray.map((child, index) => cloneElement(child as React.ReactElement<any>, { key: index }))}
+      {childrenArray.map((child, index) => cloneElement(child as React.ReactElement<Record<string, unknown>>, { key: index }))}
     </div>
   );
 };

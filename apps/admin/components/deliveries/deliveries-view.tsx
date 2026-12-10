@@ -1,6 +1,6 @@
 "use client";
 
-import { RefreshCw, Search, ChevronRight } from "lucide-react";
+import { RefreshCw, Search } from "lucide-react";
 import { useMemo, useState } from "react";
 
 import { DeliveryDetail } from "@/components/deliveries/delivery-detail";
@@ -10,10 +10,11 @@ import { formatDeliveryDate, formatXof, shortId } from "@/lib/deliveries/formatt
 import {
   DELIVERY_STATUSES,
   DELIVERY_STATUS_META,
+  isDeliveryAssignable,
   type AdminDelivery,
   type DeliveryStatus,
 } from "@/lib/deliveries/types";
-import { Button, Card, Input, Table, Text, Flex, Box, Badge, StatusBadge } from "@/components/ui";
+import { Button, Card, Input, Table, Text, Flex, Box, StatusBadge } from "@/components/ui";
 
 interface DeliveriesViewProps {
   deliveries: AdminDelivery[];
@@ -25,18 +26,6 @@ interface DeliveriesViewProps {
   onRetry(): void;
   onDeliveriesChanged?(): void;
 }
-
-const statusVariants: Record<DeliveryStatus, 'success' | 'warning' | 'error' | 'info' | 'muted' | 'primary'> = {
-  PENDING: 'warning',
-  CONFIRMED: 'info',
-  ASSIGNED: 'info',
-  ACCEPTED: 'primary',
-  PICKED_UP: 'primary',
-  IN_TRANSIT: 'info',
-  DELIVERED: 'success',
-  CANCELLED: 'error',
-  FAILED: 'error',
-};
 
 export function DeliveriesView({ deliveries, selectedStatus, loading, error, initialDeliveryId, onStatusChange, onRetry, onDeliveriesChanged }: DeliveriesViewProps) {
   const [query, setQuery] = useState("");
@@ -89,6 +78,34 @@ export function DeliveriesView({ deliveries, selectedStatus, loading, error, ini
       header: 'Date',
       accessor: (d) => formatDeliveryDate(d.createdAt)
     },
+    {
+      key: 'actions',
+      header: 'Actions',
+      accessor: (delivery) => (
+        <Flex gap="var(--spacing-sm)">
+          <Button
+            type="button"
+            variant="ghost"
+            size="sm"
+            aria-label={`Voir ${delivery.trackingNumber}`}
+            onClick={() => setSelectedId(delivery.id)}
+          >
+            Voir
+          </Button>
+          {isDeliveryAssignable(delivery.status) && (
+            <Button
+              type="button"
+              variant="secondary"
+              size="sm"
+              aria-label={`Affecter ${delivery.trackingNumber}`}
+              onClick={() => setAssignmentId(delivery.id)}
+            >
+              Affecter
+            </Button>
+          )}
+        </Flex>
+      ),
+    },
   ], []);
 
   return (
@@ -99,29 +116,37 @@ export function DeliveriesView({ deliveries, selectedStatus, loading, error, ini
           {/* Status Filters */}
           <Flex gap="var(--spacing-sm)" wrap alignItems="center">
             <Text variant="label-sm" style={{ color: 'var(--color-muted)', whiteSpace: 'nowrap' }}>Filtres :</Text>
-            <Badge
-              variant={!selectedStatus ? 'primary' : 'muted'}
+            {/* Keyboard-accessible filter buttons */}
+            <Button
+              variant={!selectedStatus ? 'primary' : 'outline'}
+              type="button"
               onClick={() => onStatusChange(undefined)}
+              aria-pressed={!selectedStatus ? 'true' : 'false'}
               style={{ cursor: 'pointer' }}
             >
               Toutes
-            </Badge>
+            </Button>
             {DELIVERY_STATUSES.map((status) => (
-              <Badge
+              <Button
                 key={status}
-                variant={selectedStatus === status ? 'primary' : 'muted'}
+                variant={selectedStatus === status ? 'primary' : 'outline'}
+                type="button"
                 onClick={() => onStatusChange(status)}
+                aria-pressed={selectedStatus === status ? 'true' : 'false'}
                 style={{ cursor: 'pointer' }}
               >
                 {DELIVERY_STATUS_META[status].label}
-              </Badge>
+              </Button>
             ))}
           </Flex>
 
           {/* Search + Actions */}
           <Flex gap="var(--spacing-md)" wrap alignItems="center">
+            {/* Search with type="search" and accessible name */}
             <Input
+              type="search"
               placeholder="Tracking, destinataire, adresse…"
+              aria-label="Recherche de livraison"
               value={query}
               onChange={(event) => setQuery(event.target.value)}
               style={{ maxWidth: '440px', flex: 1 }}
@@ -164,7 +189,7 @@ export function DeliveriesView({ deliveries, selectedStatus, loading, error, ini
               </svg>
             </Box>
             <Flex direction="column" gap="var(--spacing-xs)">
-              <Text variant="heading-md">Aucune livraison trouvée</Text>
+              <Text variant="heading-md">Aucune livraison trouvée.</Text>
               <Text variant="body-md" style={{ color: 'var(--color-muted)' }}>
                 {query ? "Modifiez votre recherche." : "Ce filtre ne contient aucune livraison."}
               </Text>
@@ -186,8 +211,6 @@ export function DeliveriesView({ deliveries, selectedStatus, loading, error, ini
             columns={columns}
             data={filtered}
             keyAccessor={(d) => d.id}
-            selectable
-            onSelectionChange={() => {}}
             rowClassName={(d) => {
               if (d.status === 'DELIVERED') return 'bg-[var(--color-success-bg)]/30';
               if (d.status === 'CANCELLED' || d.status === 'FAILED') return 'bg-[var(--color-error-bg)]/30';
@@ -196,10 +219,12 @@ export function DeliveriesView({ deliveries, selectedStatus, loading, error, ini
             striped
             hoverable
           />
+
         </Card>
       )}
 
       {selected && <DeliveryDetail delivery={selected} onClose={() => setSelectedId(null)} />}
+
       {assignment && (
         <DriverAssignmentDialog
           delivery={assignment}

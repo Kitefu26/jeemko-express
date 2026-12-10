@@ -29,16 +29,16 @@ export function LoginForm() {
     <form onSubmit={submit} noValidate>
       <Flex direction="column" gap="var(--spacing-lg)">
         <Flex direction="column" gap="var(--spacing-xs)" className="login-form-header">
-          <Text variant="overline" className="login-form-eyebrow">Espace securise</Text>
+          <Text variant="overline" className="login-form-eyebrow">Espace sécurisé</Text>
           <Text variant="heading-2xl">Connexion Admin</Text>
           <Text variant="body-md" className="login-form-description">
-            Accedez aux operations Jeem&apos;ko Express avec votre compte administrateur.
+            Accédez aux opérations Jeem&apos;ko Express avec votre compte administrateur.
           </Text>
         </Flex>
 
         <Flex direction="column" gap="var(--spacing-md)">
           <Input
-            label="Telephone"
+            label="Téléphone"
             type="tel"
             autoComplete="tel"
             placeholder="+221 77 000 00 00"
@@ -73,7 +73,7 @@ export function LoginForm() {
         </Button>
 
         <Text variant="caption" className="login-form-note">
-          Acces reserve aux administrateurs autorises.
+          Accès réservé aux administrateurs autorisés.
         </Text>
       </Flex>
     </form>
