@@ -1,0 +1,11 @@
+**/node_modules
+**/.next
+**/coverage
+.git
+**/.env
+**/.env.*
+**/npm-debug.log*
+**/*.tsbuildinfo
+apps/admin/tokens.css
+apps/admin/test-results
+apps/admin/playwright-report

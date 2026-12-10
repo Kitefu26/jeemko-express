@@ -69,6 +69,7 @@ export class DriversService {
           phone: user.phone,
           vehicleType: driver.vehicleType,
           vehicleRegistration: driver.vehicleRegistration,
+          avatarUrl: null,
           availability: driver.availability,
         };
       }),

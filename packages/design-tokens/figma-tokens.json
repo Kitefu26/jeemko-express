@@ -362,6 +362,130 @@
       "type": "number"
     }
   },
+  "opacity": {
+    "disabled": {
+      "value": 0.48,
+      "type": "number",
+      "description": "Disabled interactive elements"
+    },
+    "hover": {
+      "value": 0.08,
+      "type": "number",
+      "description": "Hover overlay on surfaces"
+    },
+    "active": {
+      "value": 0.12,
+      "type": "number",
+      "description": "Active/pressed overlay"
+    },
+    "focusRing": {
+      "value": 0.15,
+      "type": "number",
+      "description": "Focus ring opacity"
+    },
+    "backdrop": {
+      "value": 0.42,
+      "type": "number",
+      "description": "Modal/drawer backdrop"
+    },
+    "skeleton": {
+      "value": 0.6,
+      "type": "number",
+      "description": "Skeleton loader base opacity"
+    },
+    "skeletonHighlight": {
+      "value": 0.3,
+      "type": "number",
+      "description": "Skeleton shimmer highlight"
+    }
+  },
+  "blur": {
+    "sm": {
+      "value": 8,
+      "type": "dimension",
+      "description": "Subtle backdrop blur"
+    },
+    "md": {
+      "value": 16,
+      "type": "dimension",
+      "description": "Standard backdrop blur"
+    },
+    "lg": {
+      "value": 24,
+      "type": "dimension",
+      "description": "Strong backdrop blur"
+    }
+  },
+  "motion": {
+    "easing": {
+      "standard": {
+        "value": "cubic-bezier(0.4, 0.0, 0.2, 1)",
+        "type": "easing",
+        "description": "Standard Material easing"
+      },
+      "decelerate": {
+        "value": "cubic-bezier(0.0, 0.0, 0.2, 1)",
+        "type": "easing",
+        "description": "Entrance animations"
+      },
+      "accelerate": {
+        "value": "cubic-bezier(0.4, 0.0, 1, 1)",
+        "type": "easing",
+        "description": "Exit animations"
+      },
+      "sharp": {
+        "value": "cubic-bezier(0.4, 0.0, 0.6, 1)",
+        "type": "easing",
+        "description": "Quick micro-interactions"
+      },
+      "spring": {
+        "value": "cubic-bezier(0.34, 1.56, 0.64, 1)",
+        "type": "easing",
+        "description": "Bouncy spring for delight"
+      }
+    },
+    "duration": {
+      "instant": {
+        "value": "50ms",
+        "type": "duration"
+      },
+      "fast": {
+        "value": "150ms",
+        "type": "duration"
+      },
+      "normal": {
+        "value": "180ms",
+        "type": "duration"
+      },
+      "slow": {
+        "value": "250ms",
+        "type": "duration"
+      },
+      "slowest": {
+        "value": "350ms",
+        "type": "duration"
+      }
+    },
+    "stagger": {
+      "item": {
+        "value": "30ms",
+        "type": "duration",
+        "description": "Per-item stagger delay"
+      },
+      "group": {
+        "value": "100ms",
+        "type": "duration",
+        "description": "Group stagger delay"
+      }
+    }
+  },
+  "elevation": {
+    "level0": {},
+    "level1": {},
+    "level2": {},
+    "level3": {},
+    "level4": {}
+  },
   "transition": {
     "fast": {
       "value": "150ms",
@@ -407,6 +531,22 @@
       "focusRingColor": {
         "value": "{color.primarySoft}",
         "type": "color"
+      },
+      "iconSize": {
+        "value": 20,
+        "type": "dimension"
+      },
+      "iconGap": {
+        "value": 12,
+        "type": "dimension"
+      },
+      "labelGap": {
+        "value": 8,
+        "type": "dimension"
+      },
+      "errorGap": {
+        "value": 6,
+        "type": "dimension"
       }
     },
     "card": {
@@ -451,6 +591,14 @@
       "minHeight": {
         "value": 27,
         "type": "dimension"
+      },
+      "dotSize": {
+        "value": 8,
+        "type": "dimension"
+      },
+      "dotGap": {
+        "value": 6,
+        "type": "dimension"
       }
     },
     "avatar": {
@@ -461,6 +609,14 @@
       "fontWeight": {
         "value": "{typography.fontWeight.black}",
         "type": "fontWeight"
+      },
+      "statusRingBorder": {
+        "value": 2,
+        "type": "dimension"
+      },
+      "statusRingBorderColor": {
+        "value": "{color.surface}",
+        "type": "color"
       }
     },
     "dialog": {
@@ -468,13 +624,219 @@
         "value": "{radius.lg}",
         "type": "dimension"
       },
-      "maxWidth": {
-        "value": 610,
-        "type": "dimension"
-      },
       "shadow": {
         "value": "{shadow.xl}",
         "type": "shadow"
+      },
+      "backdropBlur": {
+        "value": "{blur.md}",
+        "type": "blur"
+      },
+      "backdropOpacity": {
+        "value": "{opacity.backdrop}",
+        "type": "opacity"
+      },
+      "headerPadding": {
+        "value": 24,
+        "type": "dimension"
+      },
+      "contentPadding": {
+        "value": 24,
+        "type": "dimension"
+      },
+      "footerPadding": {
+        "value": 16,
+        "type": "dimension"
+      },
+      "footerGap": {
+        "value": 12,
+        "type": "dimension"
+      }
+    },
+    "bottomSheet": {
+      "radius": {
+        "value": "{radius.xl}",
+        "type": "dimension"
+      },
+      "handleWidth": {
+        "value": 40,
+        "type": "dimension"
+      },
+      "handleHeight": {
+        "value": 5,
+        "type": "dimension"
+      },
+      "handleColor": {
+        "value": "{color.muted}",
+        "type": "color"
+      },
+      "maxHeight": {
+        "value": 0.85,
+        "type": "number",
+        "description": "Fraction of viewport height"
+      },
+      "snapPoints": {
+        "value": [
+          "0.4",
+          "0.7",
+          "1.0"
+        ],
+        "type": "array",
+        "description": "Fractional snap points"
+      }
+    },
+    "table": {
+      "headerHeight": {
+        "value": 48,
+        "type": "dimension"
+      },
+      "rowHeight": {
+        "value": 56,
+        "type": "dimension"
+      },
+      "compactRowHeight": {
+        "value": 44,
+        "type": "dimension"
+      },
+      "cellPaddingX": {
+        "value": 16,
+        "type": "dimension"
+      },
+      "cellPaddingY": {
+        "value": 12,
+        "type": "dimension"
+      },
+      "borderColor": {
+        "value": "{color.border}",
+        "type": "color"
+      },
+      "hoverBackground": {
+        "value": "{color.primarySoft}",
+        "type": "color"
+      },
+      "selectedBackground": {
+        "value": "{color.primarySoft}",
+        "type": "color"
+      }
+    },
+    "tabs": {
+      "height": {
+        "value": 48,
+        "type": "dimension"
+      },
+      "indicatorHeight": {
+        "value": 3,
+        "type": "dimension"
+      },
+      "indicatorColor": {
+        "value": "{color.primary}",
+        "type": "color"
+      },
+      "labelPadding": {
+        "value": 20,
+        "type": "dimension"
+      },
+      "labelFontWeight": {
+        "value": "{typography.fontWeight.semibold}",
+        "type": "fontWeight"
+      },
+      "gap": {
+        "value": 8,
+        "type": "dimension"
+      }
+    },
+    "skeleton": {
+      "baseColor": {
+        "value": "{color.border}",
+        "type": "color"
+      },
+      "highlightColor": {
+        "value": "{color.primarySoft}",
+        "type": "color"
+      },
+      "animationDuration": {
+        "value": "1500ms",
+        "type": "duration"
+      },
+      "borderRadius": {
+        "value": "{radius.sm}",
+        "type": "dimension"
+      }
+    },
+    "tooltip": {
+      "maxWidth": {
+        "value": 280,
+        "type": "dimension"
+      },
+      "padding": {
+        "value": 10,
+        "type": "dimension"
+      },
+      "radius": {
+        "value": "{radius.sm}",
+        "type": "dimension"
+      },
+      "fontSize": {
+        "value": "{typography.fontSize.sm}",
+        "type": "fontSize"
+      },
+      "fontWeight": {
+        "value": "{typography.fontWeight.medium}",
+        "type": "fontWeight"
+      },
+      "gap": {
+        "value": 8,
+        "type": "dimension"
+      },
+      "shadow": {
+        "value": "{shadow.lg}",
+        "type": "shadow"
+      },
+      "background": {
+        "value": "{color.text}",
+        "type": "color"
+      },
+      "color": {
+        "value": "{color.surface}",
+        "type": "color"
+      }
+    },
+    "dropdown": {
+      "minWidth": {
+        "value": 200,
+        "type": "dimension"
+      },
+      "maxHeight": {
+        "value": 320,
+        "type": "dimension"
+      },
+      "itemHeight": {
+        "value": 40,
+        "type": "dimension"
+      },
+      "itemPaddingX": {
+        "value": 14,
+        "type": "dimension"
+      },
+      "itemPaddingY": {
+        "value": 10,
+        "type": "dimension"
+      },
+      "radius": {
+        "value": "{radius.md}",
+        "type": "dimension"
+      },
+      "shadow": {
+        "value": "{shadow.lg}",
+        "type": "shadow"
+      },
+      "separatorColor": {
+        "value": "{color.border}",
+        "type": "color"
+      },
+      "hoverBackground": {
+        "value": "{color.primarySoft}",
+        "type": "color"
       }
     }
   },

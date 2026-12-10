@@ -2,6 +2,13 @@
 
 Cette documentation décrit la maquette web de revue située dans `apps/mockup`. Elle prépare l'implémentation Flutter future sans constituer l'application de production.
 
+## Génération des tokens
+
+Depuis la racine du dépôt, lancez `node packages/design-tokens/build-tokens.js`
+avant le premier lancement de l’application Flutter et après toute modification
+de `packages/design-tokens/tokens.json`. Cette commande génère aussi le CSS de
+l’administration et le fichier d’import Figma.
+
 ## Direction visuelle
 
 La référence `reference-jeemko.png` combine une palette chocolat et crème, des cartes blanches, de grands arrondis et des illustrations de livraison urbaine. La maquette conserve cette chaleur locale tout en renforçant la grille, les espacements, le contraste et la cohérence entre les trois rôles.

@@ -1,27 +1,81 @@
-import { Bike, CheckCircle2, ShieldCheck } from "lucide-react";
+'use client';
 
-import { LoginForm } from "@/components/auth/login-form";
-import { BrandLogo } from "@/components/brand-logo";
+import { Bike, ShieldCheck, CheckCircle2, Sparkles } from 'lucide-react';
+
+import { LoginForm } from '@/components/auth/login-form';
+import { BrandLogo } from '@/components/brand-logo';
+import { Card, Text, Flex, Box } from '@/components/ui';
+
+export const dynamic = 'force-dynamic';
 
 export default function LoginPage() {
   return (
     <main className="login-page">
       <section className="login-visual" aria-label="Jeem'ko Express Administration">
-        <BrandLogo inverse />
+        <div className="login-visual__pattern" />
         <div className="login-visual__content">
-          <span className="login-visual__icon"><Bike size={54} /></span>
-          <p className="eyebrow">Pilotage des opérations</p>
-          <h2>Livrer Dakar,<br />avec confiance.</h2>
-          <p>Un espace clair et sécurisé pour superviser les opérations Jeem’ko Express.</p>
+          <BrandLogo inverse />
+          <Flex direction="column" className="login-visual__inner">
+            <Flex gap="var(--spacing-md)" alignItems="center">
+              <Box className="login-visual__icon">
+                <Bike size={54} />
+              </Box>
+              <div>
+                <Text variant="overline">Pilotage des opérations</Text>
+                <Text variant="display-3xl" className="login-visual__title">
+                  Livrer Dakar,<br />avec confiance.
+                </Text>
+              </div>
+            </Flex>
+
+            <Text variant="body-lg" className="login-visual__description">
+              Un espace clair, sécurisé et intuitif pour superviser toutes les opérations Jeem&apos;ko Express — livraisons, chauffeurs, zones et tarification.
+            </Text>
+
+            <Flex gap="var(--spacing-xl)" wrap>
+              <Flex gap="var(--spacing-sm)" alignItems="center">
+                <Box className="login-visual__feature-icon">
+                  <ShieldCheck size={20} />
+                </Box>
+                <Text variant="label-md" className="login-visual__feature-text">Session web protégée</Text>
+              </Flex>
+              <Flex gap="var(--spacing-sm)" alignItems="center">
+                <Box className="login-visual__feature-icon">
+                  <CheckCircle2 size={20} />
+                </Box>
+                <Text variant="label-md" className="login-visual__feature-text">Accès réservé au rôle ADMIN</Text>
+              </Flex>
+              <Flex gap="var(--spacing-sm)" alignItems="center">
+                <Box className="login-visual__feature-icon">
+                  <Sparkles size={20} />
+                </Box>
+                <Text variant="label-md" className="login-visual__feature-text">Interface moderne &amp; réactive</Text>
+              </Flex>
+            </Flex>
+          </Flex>
         </div>
-        <ul>
-          <li><ShieldCheck size={18} /> Session web protégée</li>
-          <li><CheckCircle2 size={18} /> Accès réservé au rôle ADMIN</li>
-        </ul>
       </section>
+
       <section className="login-panel">
         <div className="login-panel__mobile-brand"><BrandLogo /></div>
-        <LoginForm />
+
+        <Card variant="elevated" padding="lg" className="login-form-card">
+          <Flex direction="column" gap="var(--spacing-lg)" className="login-form-wrapper">
+            <Flex direction="column" gap="var(--spacing-xs)" className="login-form-header">
+              <Text variant="overline" className="login-form-eyebrow">Espace sécurisé</Text>
+              <Text variant="heading-2xl">Connexion Admin</Text>
+              <Text variant="body-md" className="login-form-description">
+                Accédez aux opérations Jeem&apos;ko Express avec votre compte administrateur.
+              </Text>
+            </Flex>
+
+            <LoginForm />
+
+            <Text variant="caption" className="login-form-note">
+              Accès réservé aux administrateurs autorisés.
+            </Text>
+          </Flex>
+        </Card>
       </section>
     </main>
   );

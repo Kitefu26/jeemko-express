@@ -4,6 +4,7 @@ import { getRepositoryToken } from '@nestjs/typeorm';
 import { Test, type TestingModule } from '@nestjs/testing';
 import { UsersService } from '../users/users.service.js';
 import { AuthService } from './auth.service.js';
+import { PasswordUtil } from './password.util.js';
 import { RefreshToken } from './entities/refresh-token.entity.js';
 import { UserRole, UserStatus } from '../users/entities/user.entity.js';
 
@@ -18,6 +19,12 @@ describe('AuthService', () => {
   const usersService = {
     findById: vi.fn(),
     findByPhone: vi.fn(),
+    replacePasswordHash: vi.fn(),
+  };
+  const passwordUtil = {
+    hash: vi.fn(),
+    verify: vi.fn(),
+    isLegacyDevelopmentHash: vi.fn(),
   };
   const activeUser = {
     id: '30000000-0000-4000-8000-000000000001',
@@ -25,7 +32,7 @@ describe('AuthService', () => {
     lastName: 'Diallo',
     phone: '+221770000000',
     email: 'awa@example.sn',
-    passwordHash: 'hash',
+    passwordHash: 'dev$abcdef1234567890abcdef1234567890abcdef1234567890abcdef12345678',
     role: UserRole.CLIENT,
     status: UserStatus.ACTIVE,
     createdAt: new Date('2026-01-01T00:00:00.000Z'),
@@ -44,6 +51,7 @@ describe('AuthService', () => {
         { provide: JwtService, useValue: jwtService },
         { provide: ConfigService, useValue: configService },
         { provide: getRepositoryToken(RefreshToken), useValue: {} },
+        { provide: PasswordUtil, useValue: passwordUtil },
       ],
     }).compile();
 
@@ -115,6 +123,27 @@ describe('AuthService', () => {
     await expect(
       service.login({ phone: activeUser.phone, password: 'irrelevant' }),
     ).rejects.toThrow('Identifiants incorrects');
+  });
+
+  it('upgrades a verified legacy password before creating a session', async () => {
+    usersService.findByPhone.mockResolvedValue(activeUser);
+    passwordUtil.verify.mockResolvedValueOnce(true);
+    passwordUtil.isLegacyDevelopmentHash.mockReturnValueOnce(true);
+    passwordUtil.hash.mockResolvedValueOnce('replacement-hash');
+    const createSession = vi.spyOn(service, 'createSession').mockResolvedValue({
+      user: await service.findActiveUser(activeUser.id),
+      accessToken: 'access-token',
+      refreshToken: 'refresh-token',
+    });
+
+    await service.login({ phone: activeUser.phone, password: 'legacy-password' });
+
+    expect(usersService.replacePasswordHash).toHaveBeenCalledWith(
+      activeUser.id,
+      activeUser.passwordHash,
+      'replacement-hash',
+    );
+    expect(usersService.replacePasswordHash).toHaveBeenCalledBefore(createSession);
   });
 
   it.each(['', 'invalid', 'expired'])(

@@ -46,10 +46,13 @@ describe("driver assignment", () => {
     vi.clearAllMocks();
   });
 
-  it.each(["PENDING", "CONFIRMED"] as const)("shows assignment for %s", (status) => {
+  it.each(["PENDING", "CONFIRMED"] as const)("opens assignment for %s from the list", async (status) => {
     const delivery = deliveryFixture({ status });
+    vi.stubGlobal("fetch", vi.fn(async () => Response.json({ drivers: [driverFixture()] })));
     render(<DeliveriesView {...deliveriesProps} deliveries={[delivery]} />);
-    expect(screen.getByRole("button", { name: `Affecter ${delivery.trackingNumber}` })).toBeInTheDocument();
+    fireEvent.click(screen.getByRole("button", { name: `Affecter ${delivery.trackingNumber}` }));
+    expect(screen.getByRole("dialog", { name: `Affecter ${delivery.trackingNumber}` })).toBeInTheDocument();
+    expect(await screen.findByRole("radio", { name: /Moussa Fall/ })).toBeInTheDocument();
   });
 
   it.each(DELIVERY_STATUSES.filter((status) => status !== "PENDING" && status !== "CONFIRMED"))(

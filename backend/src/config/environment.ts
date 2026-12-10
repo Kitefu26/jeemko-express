@@ -20,7 +20,8 @@ export function validateEnvironment(input: Environment): Environment {
   environment.DB_HOST = optionalString(input, 'DB_HOST') ?? 'localhost';
   environment.DB_PORT = integer(input, 'DB_PORT', 5432, 1, 65_535);
   environment.DB_USERNAME = optionalString(input, 'DB_USERNAME') ?? 'postgres';
-  environment.DB_PASSWORD = optionalString(input, 'DB_PASSWORD') ?? '';
+  const dbPassword = optionalString(input, 'DB_PASSWORD');
+  environment.DB_PASSWORD = dbPassword === '' ? undefined : dbPassword;
   environment.DB_NAME = optionalString(input, 'DB_NAME') ?? 'jeemko_express';
   environment.DB_SSL = boolean(input, 'DB_SSL', false);
   environment.DB_SSL_CA = optionalString(input, 'DB_SSL_CA');
@@ -139,7 +140,8 @@ export function parseTrustProxy(value: string): false | number | string {
 }
 
 function validateProductionEnvironment(environment: Environment): void {
-  if (!String(environment.DB_PASSWORD)) {
+  const dbPassword = environment.DB_PASSWORD;
+  if (dbPassword === undefined || dbPassword === null || dbPassword === '' || (typeof dbPassword === 'string' && dbPassword.trim() === '')) {
     throw new Error('DB_PASSWORD est requis en production');
   }
   const secrets = SECRET_KEYS.map((key) => String(environment[key]));

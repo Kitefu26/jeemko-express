@@ -4,7 +4,6 @@ import {
   Injectable,
   UnauthorizedException,
 } from '@nestjs/common';
-import * as argon2 from 'argon2';
 import { randomUUID } from 'node:crypto';
 
 import { JwtService } from '@nestjs/jwt';
@@ -22,6 +21,7 @@ import {
 } from './access-token-payload.js';
 import type { AuthenticatedUser } from './interfaces/authenticated-request.interface.js';
 import { type User, UserStatus } from '../users/entities/user.entity.js';
+import { PasswordUtil } from './password.util.js';
 
 @Injectable()
 export class AuthService {
@@ -29,6 +29,7 @@ export class AuthService {
     private readonly usersService: UsersService,
     private readonly jwtService: JwtService,
     private readonly configService: ConfigService,
+    private readonly passwordUtil: PasswordUtil,
 
     @InjectRepository(RefreshToken)
     private readonly refreshTokensRepository: Repository<RefreshToken>,
@@ -74,7 +75,7 @@ export class AuthService {
       }
     }
 
-    const passwordHash = await argon2.hash(dto.password);
+    const passwordHash = await this.passwordUtil.hash(dto.password);
 
     const user = await this.usersService.create({
       firstName: dto.firstName,
@@ -105,15 +106,20 @@ export class AuthService {
     }
 
     // 2. Vérifier le mot de passe
-    const passwordValid = user.passwordHash
-      ? await argon2.verify(user.passwordHash, dto.password)
-      : false;
-
-    if (!passwordValid) {
+    const passwordHash = user.passwordHash;
+    if (!passwordHash || !(await this.passwordUtil.verify(passwordHash, dto.password))) {
       throw new UnauthorizedException('Identifiants incorrects');
     }
 
     this.assertActive(user);
+
+    if (this.passwordUtil.isLegacyDevelopmentHash(passwordHash)) {
+      await this.usersService.replacePasswordHash(
+        user.id,
+        passwordHash,
+        await this.passwordUtil.hash(dto.password),
+      );
+    }
 
     return this.createSession(user);
   }
@@ -121,7 +127,7 @@ export class AuthService {
   async createSession(user: User) {
     this.assertActive(user);
     const tokens = await this.generateTokens(user);
-    const refreshTokenHash = await argon2.hash(tokens.refreshToken);
+    const refreshTokenHash = await this.passwordUtil.hash(tokens.refreshToken);
     const expiresAt = new Date();
     expiresAt.setDate(expiresAt.getDate() + 7);
     const refreshTokenEntity = this.refreshTokensRepository.create({
@@ -205,7 +211,7 @@ export class AuthService {
         continue;
       }
 
-      const matches = await argon2.verify(token.tokenHash, refreshToken);
+      const matches = await this.passwordUtil.verify(token.tokenHash, refreshToken);
 
       if (matches) {
         currentToken = token;
@@ -237,7 +243,7 @@ export class AuthService {
       role: user.role,
     });
 
-    const refreshTokenHash = await argon2.hash(tokens.refreshToken);
+    const refreshTokenHash = await this.passwordUtil.hash(tokens.refreshToken);
 
     const expiresAt = new Date();
     expiresAt.setDate(expiresAt.getDate() + 7);
@@ -263,7 +269,7 @@ export class AuthService {
     });
 
     for (const token of storedTokens) {
-      const matches = await argon2.verify(token.tokenHash, refreshToken);
+      const matches = await this.passwordUtil.verify(token.tokenHash, refreshToken);
 
       if (matches) {
         token.revokedAt = new Date();

@@ -6,13 +6,28 @@ export interface AvailableDriver {
   phone: string;
   vehicleType: string | null;
   vehicleRegistration: string | null;
+  /** Avatar URL du livreur. Peut être null si non fourni ou invalide. */
+  avatarUrl: string | null;
   availability: "AVAILABLE";
 }
 
+function parseAvatarUrl(value: unknown): string | null {
+  if (typeof value !== "string") return null;
+  const url = value.trim();
+  try {
+    const { protocol } = new URL(url);
+    return protocol === "https:" || protocol === "http:" ? url : null;
+  } catch {
+    return null;
+  }
+}
+
 function nullableString(value: unknown, field: string): string | null {
-  if (value !== null && typeof value !== "string") {
+  if (value === undefined || value === null) return null;
+  if (typeof value !== "string") {
     throw new TypeError(`Invalid available driver ${field}`);
   }
+  if (value.trim() === "") return null;
   return value;
 }
 
@@ -42,7 +57,8 @@ export function parseAvailableDriver(value: unknown): AvailableDriver {
       candidate.vehicleRegistration,
       "vehicleRegistration",
     ),
-    availability: "AVAILABLE",
+    avatarUrl: parseAvatarUrl(candidate.avatarUrl),
+    availability: candidate.availability,
   };
 }
 

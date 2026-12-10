@@ -1,14 +1,16 @@
 'use client';
 
-import { InputHTMLAttributes, forwardRef, useId } from 'react';
+import { InputHTMLAttributes, TextareaHTMLAttributes, forwardRef, useId, useState, useRef, useEffect, CSSProperties } from 'react';
 
-export interface InputProps extends InputHTMLAttributes<HTMLInputElement> {
+export interface InputProps extends Omit<InputHTMLAttributes<HTMLInputElement>, 'size' | 'style'> {
   label?: string;
   error?: string;
   hint?: string;
   icon?: React.ReactNode;
   iconPosition?: 'left' | 'right';
   fullWidth?: boolean;
+  size?: 'sm' | 'md' | 'lg';
+  style?: CSSProperties;
 }
 
 export const Input = forwardRef<HTMLInputElement, InputProps>(
@@ -20,10 +22,16 @@ export const Input = forwardRef<HTMLInputElement, InputProps>(
       icon,
       iconPosition = 'left',
       fullWidth = false,
+      size = 'md',
       className = '',
+      style = {},
       id: providedId,
       disabled,
       required,
+      type = 'text',
+      onChange,
+      onBlur,
+      onFocus,
       ...props
     },
     ref,
@@ -34,58 +42,154 @@ export const Input = forwardRef<HTMLInputElement, InputProps>(
     const hintId = `${id}-hint`;
     const hasError = !!error;
 
-    const describedBy = [hasError && errorId, hint && hintId].filter(Boolean).join(' ') || undefined;
+    const [isFocused, setIsFocused] = useState(false);
+    const [isHovered, setIsHovered] = useState(false);
+    const inputRef = useRef<HTMLInputElement>(null);
+
+    useEffect(() => {
+      const handleKeyDown = (e: KeyboardEvent) => {
+        if (e.key === 'Enter') {
+          // Allow form submission
+        }
+      };
+      const input = inputRef.current;
+      input?.addEventListener('keydown', handleKeyDown);
+      return () => input?.removeEventListener('keydown', handleKeyDown);
+    }, []);
+
+    const describedBy = [hasError && errorId, hint && !hasError && hintId].filter(Boolean).join(' ') || undefined;
+
+    const baseStyles: CSSProperties = {
+      width: '100%',
+      minHeight: 'var(--component-input-height)',
+      padding: `0 var(--component-input-icon-gap)`,
+      fontFamily: 'var(--typography-font-family-ui)',
+      fontSize: 'var(--typography-font-size-base)',
+      lineHeight: 'var(--typography-line-height-normal)',
+      color: 'var(--color-text)',
+      background: 'var(--color-surface)',
+      border: '1px solid var(--color-border)',
+      borderRadius: 'var(--component-input-radius)',
+      outline: 'none',
+      transition: 'border-color var(--motion-duration-fast) var(--motion-easing-standard), box-shadow var(--motion-duration-fast) var(--motion-easing-standard), background-color var(--motion-duration-fast) var(--motion-easing-standard)',
+      ...(iconPosition === 'left' && icon ? { paddingLeft: 'calc(var(--component-input-icon-gap) + var(--component-input-icon-size) + var(--spacing-sm))' } : {}),
+      ...(iconPosition === 'right' && icon ? { paddingRight: 'calc(var(--component-input-icon-gap) + var(--component-input-icon-size) + var(--spacing-sm))' } : {}),
+    };
+
+    const focusStyles: CSSProperties = {
+      borderColor: 'var(--color-primary-soft)',
+      boxShadow: '0 0 0 var(--component-input-focus-ring-width) var(--color-primary-soft) / var(--opacity-focus-ring)',
+    };
+
+    const errorStyles: CSSProperties = {
+      borderColor: 'var(--color-error)',
+      boxShadow: '0 0 0 var(--component-input-focus-ring-width) var(--color-error) / var(--opacity-focus-ring)',
+    };
+
+    const hoverStyles: CSSProperties = {
+      borderColor: 'var(--color-primary-soft)',
+      backgroundColor: 'var(--color-background)',
+    };
+
+    const disabledStyles: CSSProperties = {
+      opacity: 'var(--opacity-disabled)',
+      cursor: 'wait',
+      backgroundColor: 'var(--color-background)',
+    };
+
+    const combinedStyle: CSSProperties = {
+      ...baseStyles,
+      ...(isFocused ? (hasError ? errorStyles : focusStyles) : {}),
+      ...(!isFocused && isHovered && !disabled && !hasError ? hoverStyles : {}),
+      ...(hasError && !isFocused ? errorStyles : {}),
+      ...(disabled ? disabledStyles : {}),
+    };
+
+    const handleFocus = (e: React.FocusEvent<HTMLInputElement>) => {
+      setIsFocused(true);
+      onFocus?.(e);
+    };
+
+    const handleBlur = (e: React.FocusEvent<HTMLInputElement>) => {
+      setIsFocused(false);
+      onBlur?.(e);
+    };
+
+    const handleChange = (e: React.ChangeEvent<HTMLInputElement>) => {
+      onChange?.(e);
+    };
+
+    const { style: _inputStyle, ...inputProps } = props as InputHTMLAttributes<HTMLInputElement>;
 
     return (
-      <div className={`${fullWidth ? 'w-full' : ''} ${className}`}>
+      <div style={{ width: fullWidth ? '100%' : undefined, display: 'flex', flexDirection: 'column', gap: 'var(--component-input-label-gap)', ...style }} className={className}>
         {label && (
           <label
             htmlFor={id}
-            className="block text-sm font-semibold text-[var(--color-text)] mb-2"
+            style={{
+              fontSize: 'var(--typography-font-size-sm)',
+              fontWeight: 'var(--typography-font-weight-semibold)',
+              color: 'var(--color-text)',
+              display: 'flex',
+              alignItems: 'center',
+              gap: 'var(--spacing-xs)',
+            }}
           >
             {label}
-            {required && (
-              <span className="text-[var(--color-error)] ml-1" aria-hidden="true">*</span>
-            )}
+            {required && <span style={{ color: 'var(--color-error)' }} aria-hidden="true">*</span>}
           </label>
         )}
-        <div className="relative">
+        <div style={{ position: 'relative', display: 'flex', alignItems: 'center' }}>
           {icon && iconPosition === 'left' && (
             <div
-              className="absolute inset-y-0 left-0 flex items-center pl-4 text-[var(--color-muted)] pointer-events-none"
+              style={{
+                position: 'absolute',
+                left: 'var(--component-input-icon-gap)',
+                display: 'flex',
+                alignItems: 'center',
+                justifyContent: 'center',
+                width: 'var(--component-input-icon-size)',
+                height: 'var(--component-input-icon-size)',
+                color: isFocused ? 'var(--color-primary)' : hasError ? 'var(--color-error)' : 'var(--color-muted)',
+                pointerEvents: 'none',
+                transition: 'color var(--motion-duration-fast) var(--motion-easing-standard)',
+              }}
               aria-hidden="true"
             >
               {icon}
             </div>
           )}
           <input
-            ref={ref}
+            ref={(el) => { inputRef.current = el; if (ref) { if (typeof ref === 'function') ref(el); else ref.current = el; }}}
             id={id}
-            className={`
-              w-full min-h-[54px]
-              px-4
-              text-[var(--color-text)]
-              bg-[var(--color-surface)]
-              border border-[var(--color-border)]
-              rounded-[var(--radius-sm)]
-              transition-colors duration-180
-              placeholder:text-[var(--color-muted)]
-              focus:outline-none
-              focus:border-[var(--color-primary-soft)]
-              focus:ring-4 focus:ring-[var(--color-primary-soft)]/10
-              disabled:bg-[var(--color-background)] disabled:cursor-not-allowed
-              ${iconPosition === 'left' && icon ? 'pl-12' : ''}
-              ${iconPosition === 'right' && icon ? 'pr-12' : ''}
-              ${hasError ? 'border-[var(--color-error)] focus:border-[var(--color-error)] focus:ring-[var(--color-error)]/10' : ''}
-            `}
+            type={type}
             disabled={disabled}
+            required={required}
             aria-invalid={hasError}
             aria-describedby={describedBy}
-            {...props}
+            aria-required={required}
+            style={combinedStyle}
+            onFocus={handleFocus}
+            onBlur={handleBlur}
+            onChange={handleChange}
+            onMouseEnter={() => !disabled && setIsHovered(true)}
+            onMouseLeave={() => setIsHovered(false)}
+            {...inputProps}
           />
           {icon && iconPosition === 'right' && (
             <div
-              className="absolute inset-y-0 right-0 flex items-center pr-4 text-[var(--color-muted)] pointer-events-none"
+              style={{
+                position: 'absolute',
+                right: 'var(--component-input-icon-gap)',
+                display: 'flex',
+                alignItems: 'center',
+                justifyContent: 'center',
+                width: 'var(--component-input-icon-size)',
+                height: 'var(--component-input-icon-size)',
+                color: isFocused ? 'var(--color-primary)' : hasError ? 'var(--color-error)' : 'var(--color-muted)',
+                pointerEvents: 'none',
+                transition: 'color var(--motion-duration-fast) var(--motion-easing-standard)',
+              }}
               aria-hidden="true"
             >
               {icon}
@@ -95,14 +199,30 @@ export const Input = forwardRef<HTMLInputElement, InputProps>(
         {hasError && (
           <p
             id={errorId}
-            className="mt-2 text-sm text-[var(--color-error)]"
             role="alert"
+            style={{
+              marginTop: 'var(--component-input-error-gap)',
+              fontSize: 'var(--typography-font-size-sm)',
+              fontWeight: 'var(--typography-font-weight-medium)',
+              color: 'var(--color-error)',
+              display: 'flex',
+              alignItems: 'center',
+              gap: 'var(--spacing-xs)',
+            }}
           >
             {error}
           </p>
         )}
         {hint && !hasError && (
-          <p id={hintId} className="mt-2 text-sm text-[var(--color-muted)]">
+          <p
+            id={hintId}
+            style={{
+              marginTop: 'var(--component-input-error-gap)',
+              fontSize: 'var(--typography-font-size-sm)',
+              fontWeight: 'var(--typography-font-weight-regular)',
+              color: 'var(--color-muted)',
+            }}
+          >
             {hint}
           </p>
         )}
@@ -112,3 +232,180 @@ export const Input = forwardRef<HTMLInputElement, InputProps>(
 );
 
 Input.displayName = 'Input';
+
+export interface TextAreaProps extends Omit<TextareaHTMLAttributes<HTMLTextAreaElement>, 'rows' | 'style'> {
+  label?: string;
+  error?: string;
+  hint?: string;
+  icon?: React.ReactNode;
+  iconPosition?: 'left' | 'right';
+  fullWidth?: boolean;
+  rows?: number;
+  style?: CSSProperties;
+}
+
+export const TextArea = forwardRef<HTMLTextAreaElement, TextAreaProps>(
+  (
+    {
+      label,
+      error,
+      hint,
+      icon,
+      iconPosition = 'left',
+      fullWidth = false,
+      className = '',
+      style = {},
+      id: providedId,
+      disabled,
+      required,
+      rows = 4,
+      onChange,
+      onBlur,
+      onFocus,
+      ...props
+    },
+    ref,
+  ) => {
+    const generatedId = useId();
+    const id = providedId || generatedId;
+    const errorId = `${id}-error`;
+    const hintId = `${id}-hint`;
+    const hasError = !!error;
+
+    const [isFocused, setIsFocused] = useState(false);
+    const [isHovered, setIsHovered] = useState(false);
+
+    const describedBy = [hasError && errorId, hint && !hasError && hintId].filter(Boolean).join(' ') || undefined;
+
+    const handleFocus = (e: React.FocusEvent<HTMLTextAreaElement>) => {
+      setIsFocused(true);
+      onFocus?.(e);
+    };
+
+    const handleBlur = (e: React.FocusEvent<HTMLTextAreaElement>) => {
+      setIsFocused(false);
+      onBlur?.(e);
+    };
+
+    const handleChange = (e: React.ChangeEvent<HTMLTextAreaElement>) => {
+      onChange?.(e);
+    };
+
+    const { style: _textareaStyle, ...textareaProps } = props as TextareaHTMLAttributes<HTMLTextAreaElement>;
+
+    const baseStyles: CSSProperties = {
+      width: '100%',
+      minHeight: `${rows * 24}px`,
+      padding: 'var(--spacing-md) var(--component-input-icon-gap)',
+      fontFamily: 'var(--typography-font-family-ui)',
+      fontSize: 'var(--typography-font-size-base)',
+      lineHeight: 'var(--typography-line-height-normal)',
+      color: 'var(--color-text)',
+      background: 'var(--color-surface)',
+      border: '1px solid var(--color-border)',
+      borderRadius: 'var(--component-input-radius)',
+      outline: 'none',
+      resize: 'vertical',
+      transition: 'border-color var(--motion-duration-fast) var(--motion-easing-standard), box-shadow var(--motion-duration-fast) var(--motion-easing-standard), background-color var(--motion-duration-fast) var(--motion-easing-standard)',
+    };
+
+    const focusStyles: CSSProperties = {
+      borderColor: 'var(--color-primary-soft)',
+      boxShadow: '0 0 0 var(--component-input-focus-ring-width) var(--color-primary-soft) / var(--opacity-focus-ring)',
+    };
+
+    const errorStyles: CSSProperties = {
+      borderColor: 'var(--color-error)',
+      boxShadow: '0 0 0 var(--component-input-focus-ring-width) var(--color-error) / var(--opacity-focus-ring)',
+    };
+
+    const hoverStyles: CSSProperties = {
+      borderColor: 'var(--color-primary-soft)',
+      backgroundColor: 'var(--color-background)',
+    };
+
+    const disabledStyles: CSSProperties = {
+      opacity: 'var(--opacity-disabled)',
+      cursor: 'wait',
+      backgroundColor: 'var(--color-background)',
+    };
+
+    const combinedStyle: CSSProperties = {
+      ...baseStyles,
+      ...(isFocused ? (hasError ? errorStyles : focusStyles) : {}),
+      ...(!isFocused && isHovered && !disabled && !hasError ? hoverStyles : {}),
+      ...(hasError && !isFocused ? errorStyles : {}),
+      ...(disabled ? disabledStyles : {}),
+    };
+
+    return (
+      <div style={{ width: fullWidth ? '100%' : undefined, display: 'flex', flexDirection: 'column', gap: 'var(--component-input-label-gap)', ...style }} className={className}>
+        {label && (
+          <label
+            htmlFor={id}
+            style={{
+              fontSize: 'var(--typography-font-size-sm)',
+              fontWeight: 'var(--typography-font-weight-semibold)',
+              color: 'var(--color-text)',
+              display: 'flex',
+              alignItems: 'center',
+              gap: 'var(--spacing-xs)',
+            }}
+          >
+            {label}
+            {required && <span style={{ color: 'var(--color-error)' }} aria-hidden="true">*</span>}
+          </label>
+        )}
+        <textarea
+          ref={ref}
+          id={id}
+          disabled={disabled}
+          required={required}
+          aria-invalid={hasError}
+          aria-describedby={describedBy}
+          aria-required={required}
+          rows={rows}
+          style={combinedStyle}
+          onFocus={handleFocus}
+          onBlur={handleBlur}
+          onChange={handleChange}
+          onMouseEnter={() => !disabled && setIsHovered(true)}
+          onMouseLeave={() => setIsHovered(false)}
+          {...textareaProps}
+        />
+        {hasError && (
+          <p
+            id={errorId}
+            role="alert"
+            style={{
+              marginTop: 'var(--component-input-error-gap)',
+              fontSize: 'var(--typography-font-size-sm)',
+              fontWeight: 'var(--typography-font-weight-medium)',
+              color: 'var(--color-error)',
+              display: 'flex',
+              alignItems: 'center',
+              gap: 'var(--spacing-xs)',
+            }}
+          >
+            {error}
+          </p>
+        )}
+        {hint && !hasError && (
+          <p
+            id={hintId}
+            style={{
+              marginTop: 'var(--component-input-error-gap)',
+              fontSize: 'var(--typography-font-size-sm)',
+              fontWeight: 'var(--typography-font-weight-regular)',
+              color: 'var(--color-muted)',
+            }}
+          >
+            {hint}
+          </p>
+        )}
+      </div>
+    );
+  },
+);
+
+TextArea.displayName = 'TextArea';
